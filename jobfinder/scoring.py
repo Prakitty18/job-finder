@@ -10,7 +10,7 @@ from .text import first_phrase, normalize
 SKILLS: Dict[str, Tuple[str, ...]] = {
     "Python": ("python",), "SQL": ("sql", "mysql", "postgresql", "postgres"),
     "Java": ("java",),
-    "C++": ("c++",), "Go": ("golang",), "Scala": ("scala",), "Kotlin": ("kotlin",),
+    "C++": ("c++",), "Go (Golang)": ("golang",), "Scala": ("scala",), "Kotlin": ("kotlin",),
     "JavaScript/TypeScript": ("javascript", "typescript"),
     "Node.js": ("node", "nodejs", "node js"), "FastAPI/Flask/Django": ("fastapi", "flask", "django"),
     "Spring Boot": ("spring boot", "springboot"),
