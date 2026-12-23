@@ -118,9 +118,9 @@ def run(args: argparse.Namespace) -> int:
             return 1
         total = len(jobs)
         if only_new:  # skip known jobs early, so their full ads are not read again
-            jobs = [job for job in jobs if not known.has(job)]
+            jobs = [job for job in jobs if not known.has(job, now)]
         found, dropped = shortlist(jobs, matchers, now)
-        found = [m._replace(is_new=not known.has(m.job)) for m in found]
+        found = [m._replace(is_new=not known.has(m.job, now)) for m in found]
         if only_new:
             found = [m for m in found if m.is_new]
         home = [place for m in matchers for place in m.prefs.home_locations]

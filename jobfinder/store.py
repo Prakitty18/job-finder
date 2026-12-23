@@ -1,31 +1,45 @@
 """The memory of every job you have been given, so nothing is listed twice."""
+import hashlib
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, NamedTuple
 from urllib.parse import quote
 
 from .models import Job, Match
+from .text import normalize
+
+# The same company, title and place under a new id is a re-post. After this long it is
+# treated as a new opening.
+REPOST_DAYS = 60
 
 COLUMNS = ("first_seen", "score", "fits", "title", "company", "location", "posted", "link",
            "why", "have", "gaps", "alerted_at", "id")
 
 
 class Known(NamedTuple):
-    """Every id already listed, with the time it was first seen."""
+    """Every id and re-post mark already listed, with the time it was first seen."""
     seen: Dict[str, datetime]
 
-    def has(self, job: Job) -> bool:
-        return id_mark(job) in self.seen
+    def has(self, job: Job, now: datetime) -> bool:
+        if id_mark(job) in self.seen:
+            return True
+        reposted = self.seen.get(repost_mark(job))
+        return reposted is not None and now - reposted < timedelta(days=REPOST_DAYS)
 
 
 def id_mark(job: Job) -> str:
     return quote(job.key, safe=":/")
 
 
+def repost_mark(job: Job) -> str:
+    text = "|".join(normalize(part) for part in (job.company, job.title, job.location))
+    return "same:" + hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
+
+
 def to_row(match: Match, now: datetime) -> Dict[str, Any]:
     job, score = match.job, match.score
-    marks = [id_mark(j) for j in match.jobs]
+    marks = [mark for j in match.jobs for mark in (id_mark(j), repost_mark(j))]
     return {
         "first_seen": now.isoformat(timespec="seconds"), "score": score.score,
         "fits": ", ".join(match.profiles), "title": job.title, "company": job.company,

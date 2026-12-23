@@ -4,9 +4,9 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from jobfinder import discover, sources
-from jobfinder.models import Job
+from jobfinder.models import Job, Match, Score
 from jobfinder.net import FetchError
-from jobfinder.store import LocalStore
+from jobfinder.store import LocalStore, to_row
 
 NOW = datetime(2026, 12, 23, tzinfo=timezone.utc)
 
@@ -24,6 +24,22 @@ def job(**changes):
     return Job(**values)
 
 
+def row(now=NOW, **changes):
+    return to_row(Match(job(**changes), Score(50, "why"), True, ("data",)), now)
+
+
+def test_reposted_job_is_a_repeat_until_it_is_old(tmp_path):
+    memory = LocalStore(tmp_path / "jobs.db")
+    memory.add([row()])
+    known = memory.known()
+    memory.close()
+    repost = job(id="99")
+    assert known.has(repost, NOW + timedelta(days=30))
+    assert not known.has(repost, NOW + timedelta(days=90))
+    assert known.has(job(), NOW + timedelta(days=900))  # the very same ad is never listed again
+    assert not known.has(job(id="99", location="Delhi, India"), NOW)
+
+
 def test_history_from_the_first_version_is_kept(tmp_path):
     import sqlite3
     old = sqlite3.connect(str(tmp_path / "jobs.db"))
@@ -32,7 +48,7 @@ def test_history_from_the_first_version_is_kept(tmp_path):
     old.commit()
     old.close()
     memory = LocalStore(tmp_path / "jobs.db")
-    assert memory.known().has(job())
+    assert memory.known().has(job(), NOW)
     memory.close()
 
 

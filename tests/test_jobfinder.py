@@ -211,9 +211,9 @@ def test_discover_follows_careers_link(monkeypatch):
 
 def test_new_badge_appears_once(tmp_path):
     store = LocalStore(tmp_path / "jobs.db")
-    assert not store.known().has(job())
+    assert not store.known().has(job(), NOW)
     store.add([to_row(Match(job(), Score(50, "x"), True), NOW)])
-    assert store.known().has(job()) and not store.known().has(job(id="2"))
+    assert store.known().has(job(), NOW) and not store.known().has(job(id="2", title="Other"), NOW)
     store.close()
 
 
