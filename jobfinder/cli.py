@@ -79,8 +79,11 @@ def fetch_when_online(config: Config, attempts: int = 6, pause: int = 60) -> Tup
     return jobs, failures
 
 
-def build_matchers(config: Config) -> List[Matcher]:
-    return [Matcher(p, Scorer(read_resume(p.resume), p.preferences)) for p in config.profiles]
+def build_matchers(config: Config, only: Optional[str] = None) -> List[Matcher]:
+    profiles = [p for p in config.profiles if only in (None, p.name)]
+    if not profiles:
+        raise ConfigError(f"no profile named '{only}'; you have: {', '.join(p.name for p in config.profiles)}")
+    return [Matcher(p, Scorer(read_resume(p.resume), p.preferences)) for p in profiles]
 
 
 def write_report(folder: Path, page: str, now: datetime) -> Path:
@@ -96,7 +99,7 @@ def run(args: argparse.Namespace) -> int:
     if args.days is not None:
         for profile in config.profiles:
             profile.preferences = replace(profile.preferences, max_age_days=args.days)
-    matchers = build_matchers(config)
+    matchers = build_matchers(config, args.profile)
     now = datetime.now(timezone.utc)
     only_new = args.only_new or args.daily
 
@@ -169,6 +172,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     runner.add_argument("--days", type=float, help="only jobs posted in this many days")
     runner.add_argument("--only-new", action="store_true", help="hide jobs shown in an earlier run")
     runner.add_argument("--top", type=int, default=15, help="how many to print here (default 15)")
+    runner.add_argument("--profile", help="use only this profile")
     runner.add_argument("--daily", action="store_true", help=argparse.SUPPRESS)  # used by the daily run
     runner.set_defaults(handler=run)
     daily = commands.add_parser("daily", help="run automatically every day (Mac only)")
