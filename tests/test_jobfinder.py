@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from jobfinder import cli, discover, schedule, sources
-from jobfinder.config import Company, Config, ConfigError, Preferences, load
+from jobfinder.config import ConfigError, Preferences, load
 from jobfinder.filters import reject_reason, required_years
 from jobfinder.models import Job, Score
 from jobfinder.net import FetchError
@@ -292,6 +292,6 @@ def test_no_paid_services():
     """This project must stay free: no AI SDKs or paid APIs may be added."""
     import pathlib
     root = pathlib.Path(cli.__file__).parent
-    text = (root.parent / "requirements.txt").read_text() + "".join(p.read_text() for p in root.glob("*.py"))
+    text = (root.parent / "requirements.txt").read_text() + "".join(p.read_text(encoding="utf-8") for p in root.glob("*.py"))
     for name in ("anthropic", "openai", "api_key", "API_KEY"):
         assert name not in text
