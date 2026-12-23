@@ -56,10 +56,10 @@ def _build(cls: Any, data: Any, where: str) -> Any:
         raise ConfigError(f"'{where}' is incomplete: {error}") from error
 
 
-def _build_profile(name: str, settings: Any, folder: Path) -> Profile:
+def _build_profile(name: str, settings: Any, defaults: Dict[str, Any], folder: Path) -> Profile:
     if not isinstance(settings, dict):
         raise ConfigError(f"'{name}' should be a group of settings")
-    merged = dict(settings)
+    merged = {**defaults, **settings}
     resume = merged.pop("resume", None)
     if not resume:
         raise ConfigError(f"'resume' is missing from '{name}'")
@@ -86,8 +86,11 @@ def load(path: Path) -> Config:
         raise ConfigError(f"'companies' is missing from {path.name}")
     if not isinstance(raw["profiles"], dict):
         raise ConfigError("'profiles' should be a group of named profiles")
+    defaults = raw.get("defaults") or {}
+    if not isinstance(defaults, dict):
+        raise ConfigError("'defaults' should be a group of settings")
     config = Config(
-        profiles=[_build_profile(str(n), s, path.parent) for n, s in raw["profiles"].items()],
+        profiles=[_build_profile(str(n), s, defaults, path.parent) for n, s in raw["profiles"].items()],
         companies=[_build(Company, item, "companies") for item in raw["companies"]],
     )
     for company in config.companies:
