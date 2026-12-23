@@ -18,6 +18,7 @@ _UNPAID = _words(
     r"\bunpaid (?:\w+ ){0,2}(?:intern(?:ship)?|position|role|opportunity|volunteer|work|traineeship)\b"
     r"|\b(?:position|role|internship|opportunity) is (?:an )?unpaid\b|\bno (?:stipend|salary)\b|\bwithout (?:pay|stipend)\b"
 )
+_COMMISSION = _words(r"\bcommission[- ]only\b|\b(?:purely|solely|100%|entirely) commission\b|\bcommission[- ]based only\b")
 _NEGATED = _words(r"\b(?:never|not|no|don't|won't)\b[^.]{0,60}$")
 
 
@@ -40,4 +41,6 @@ def find_dealbreaker(job: Job, prefs: Preferences) -> Optional[str]:
         everything = _sentences(f"{job.title}\n{job.description}")
         if _stated(_UNPAID, everything):
             return "unpaid"
+        if _stated(_COMMISSION, everything):
+            return "commission only"
     return None

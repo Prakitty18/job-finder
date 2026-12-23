@@ -65,6 +65,7 @@ def test_worldwide_accepts_any_place(example):
 @pytest.mark.parametrize("sentence, reason", [
     ("This is an unpaid internship", "unpaid"),
     ("Up to 10 days of unpaid leave", None),
+    ("Compensation is commission only", "commission only"),
 ])
 def test_dealbreakers(example, sentence, reason):
     ad = job(description=f"Python and SQL.\n{sentence}")

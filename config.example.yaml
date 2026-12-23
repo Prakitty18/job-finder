@@ -16,7 +16,7 @@ defaults:
   stretch_min_match: 0.8
 
   exclude_senior_titles: true         # senior, sr, staff, lead, principal, director, head, VP
-  exclude_unpaid: true                # unpaid
+  exclude_unpaid: true                # unpaid or commission-only
 
 profiles:
   data:
