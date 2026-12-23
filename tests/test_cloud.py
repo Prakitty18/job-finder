@@ -14,6 +14,24 @@ def fresh_gate(monkeypatch):
     monkeypatch.setattr(sources, "_workday_gate", sources.PoliteGate(seconds_between=0))
 
 
+@pytest.mark.parametrize("ages, pages", [
+    (lambda n: n // 20, 5),  # pages of 0, 1, 2, 3 and 4 day old jobs: the last one ends it
+    (lambda n: 0, 10),  # a very busy employer: stop at the limit
+    (lambda n: 0 if n < 25 else None, 2),  # the list simply ends
+])
+def test_workday_reads_only_the_newest_pages(monkeypatch, ages, pages):
+    asked = []
+
+    def fake(url, payload=None, **_):
+        asked.append(payload["offset"])
+        numbers = [n for n in range(payload["offset"], payload["offset"] + 20) if ages(n) is not None]
+        return {"jobPostings": [{"title": "x", "externalPath": f"/job/x_{n}", "postedOn": f"Posted {ages(n)} Days Ago"}
+                                for n in numbers]}
+    monkeypatch.setattr(sources, "fetch_json", fake)
+    sources.list_jobs("Acme", "workday", "acme.wd5/Careers")
+    assert asked == [20 * n for n in range(pages)]
+
+
 def test_workday_is_left_alone_when_it_objects(monkeypatch):
     asked = []
 

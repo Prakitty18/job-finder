@@ -4,7 +4,7 @@ from typing import Any, Dict, List, Optional
 
 import yaml
 
-PLATFORMS = ("greenhouse", "lever", "ashby", "smartrecruiters")
+PLATFORMS = ("greenhouse", "lever", "ashby", "smartrecruiters", "workday")
 
 
 class ConfigError(Exception):

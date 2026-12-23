@@ -12,6 +12,7 @@ _SENIOR_TITLE = re.compile(
     r"\b(?:s[eêé]nior|sr|principal|director|vice president|vp|svp|evp|head|president|(?<!chief of )staff|lead(?! generation))\b",
     re.IGNORECASE,
 )
+_SEVERAL_PLACES = re.compile(r"\d+ Locations")  # Workday lists; the details name them
 
 _OPEN_REMOTE = {"", "remote", "anywhere", "global", "worldwide", "remote global", "remote worldwide"}
 
@@ -52,6 +53,8 @@ def required_years(description: str, title: str = "") -> Optional[int]:
 
 def location_ok(job: Job, prefs: Preferences) -> bool:
     if first_phrase("worldwide", prefs.locations) or first_phrase(job.location, prefs.locations):
+        return True
+    if _SEVERAL_PLACES.fullmatch(job.location):
         return True
     # "Remote" alone is worth showing; "Remote, US" is not.
     return prefs.include_remote and job.remote and normalize(job.location) in _OPEN_REMOTE

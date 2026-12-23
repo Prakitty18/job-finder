@@ -8,7 +8,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import quote
 
 from .models import Job
@@ -132,6 +132,11 @@ def smartrecruiters_detail(job: Job) -> str:
     ).strip()
 
 
+_WORKDAY_PAGE = 20  # the most Workday returns at once
+_WORKDAY_DAYS = 3  # newest jobs come first, so reading stops at the first page older than this
+_WORKDAY_MAX_PAGES = 10
+
+
 class PoliteGate:
     """Keeps requests to Workday slow, and stops when it objects.
 
@@ -166,6 +171,14 @@ class PoliteGate:
 _workday_gate = PoliteGate()
 
 
+def _workday_site(board: str) -> Tuple[str, str]:
+    """'nvidia.wd5/CareerSite' -> (public site address, address of its job feed)."""
+    host, _, site = board.partition("/")
+    tenant = host.split(".")[0]
+    base = f"https://{host}.myworkdayjobs.com"
+    return f"{base}/{quote(site)}", f"{base}/wday/cxs/{quote(tenant)}/{quote(site)}"
+
+
 def _workday_date(text: str, now: datetime) -> Optional[datetime]:
     """Workday lists only say 'Posted 3 Days Ago'; the job's own page has the exact date."""
     text = (text or "").lower()
@@ -179,8 +192,37 @@ def _workday_date(text: str, now: datetime) -> Optional[datetime]:
     return now - timedelta(days=int(match.group(1)) + (1 if match.group(2) else 0))
 
 
+def workday(company: str, board: str) -> List[Job]:
+    """The newest jobs only. Large employers list thousands, and reading them all is too much to ask."""
+    site, api = _workday_site(board)
+    now = datetime.now(timezone.utc)
+
+    items: List[Any] = []
+    for number in range(_WORKDAY_MAX_PAGES):
+        query = {"appliedFacets": {}, "limit": _WORKDAY_PAGE, "offset": number * _WORKDAY_PAGE, "searchText": ""}
+        page = _workday_gate.fetch_json(board, f"{api}/jobs", query)["jobPostings"]
+        items += page
+        dates = [_workday_date(item.get("postedOn"), now) for item in page]
+        if len(page) < _WORKDAY_PAGE or all(d and now - d > timedelta(days=_WORKDAY_DAYS) for d in dates):
+            break
+    jobs: Dict[str, Job] = {}
+    for item in items:
+        path = item.get("externalPath")
+        if not path or not item.get("title"):
+            continue  # Workday sometimes returns blank entries
+        place = item.get("locationsText") or ""
+        job = Job(
+            company=company, platform="workday", board=board, id=path.rsplit("_", 1)[-1].rsplit("/", 1)[-1],
+            title=item["title"].strip(), url=site + path, location=place,
+            posted_at=_workday_date(item.get("postedOn"), now), remote="remote" in place.lower(),
+        )
+        jobs[job.id] = job
+    return list(jobs.values())
+
+
 LISTERS: Dict[str, Callable[[str, str], List[Job]]] = {
     "greenhouse": greenhouse, "lever": lever, "ashby": ashby, "smartrecruiters": smartrecruiters,
+    "workday": workday,
 }
 _DETAILS: Dict[str, Callable[[Job], str]] = {
     "greenhouse": greenhouse_detail, "smartrecruiters": smartrecruiters_detail,
