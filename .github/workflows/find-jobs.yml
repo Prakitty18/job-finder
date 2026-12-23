@@ -6,6 +6,10 @@ on:
 permissions:
   contents: read
 
+concurrency: # never two searches at once
+  group: find-jobs
+  cancel-in-progress: false
+
 jobs:
   search:
     runs-on: ubuntu-latest
