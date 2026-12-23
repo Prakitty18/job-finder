@@ -1,0 +1,47 @@
+"""Small HTTP helper: gzip, timeouts and a few retries, using only the standard library."""
+import gzip
+import json
+import time
+import urllib.error
+import urllib.request
+from typing import Any, Tuple
+
+USER_AGENT = "job-finder/0.1"
+MAX_BYTES = 40_000_000
+
+
+class FetchError(Exception):
+    pass
+
+
+def fetch(url: str, timeout: int = 25, retries: int = 2) -> Tuple[str, str]:
+    """Return (body text, final URL). Raises FetchError with a readable reason."""
+    if not url.lower().startswith(("http://", "https://")):
+        raise FetchError(f"not a web address: {url}")
+    request = urllib.request.Request(
+        url, headers={"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"}
+    )
+    for attempt in range(retries + 1):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                body = response.read(MAX_BYTES)
+                if response.headers.get("Content-Encoding") == "gzip":
+                    body = gzip.decompress(body)
+                return body.decode("utf-8", errors="replace"), response.geturl()
+        except urllib.error.HTTPError as error:
+            reason = f"HTTP {error.code}"
+            if error.code != 429 and error.code < 500:
+                raise FetchError(reason) from error
+        except (OSError, EOFError) as error:  # URLError, timeouts, resets, broken gzip
+            reason = str(getattr(error, "reason", error)) or type(error).__name__
+        if attempt < retries:
+            time.sleep(1.5 * (attempt + 1))
+    raise FetchError(reason)
+
+
+def fetch_json(url: str) -> Any:
+    body, _ = fetch(url)
+    try:
+        return json.loads(body)
+    except ValueError as error:
+        raise FetchError("the feed did not return JSON") from error

@@ -1,0 +1,14 @@
+# Private: resume, preferences, history and results
+config.yaml
+data/
+reports/
+*.pdf
+*.docx
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store

@@ -1,0 +1,120 @@
+# Copy this file to config.yaml and edit it. config.yaml is never committed.
+
+resume: ~/Documents/resume.pdf        # .pdf, .txt or .md
+
+preferences:
+  # A job is kept when its title contains one of these phrases...
+  titles_include:
+    - data scientist
+    - data science
+    - data analyst
+    - analytics
+    - business analyst
+    - product analyst
+    - risk analyst
+    - business intelligence
+    - data insights
+    - decision scientist
+    - applied scientist
+    - research engineer
+    - machine learning
+    - ML engineer
+    - MLE
+    - AI engineer
+    - AI/ML
+    - AI intern
+    - generative AI
+    - genai
+    - LLM
+    - NLP
+    - quantitative researcher
+    - quantitative analyst
+    - forward deployed engineer
+    - data engineer
+    - data platform
+    - software engineer
+    - software development engineer
+    - software developer
+    - software engineering
+    - SDE
+    - backend
+    - full stack
+    - fullstack
+  # ...and none of these.
+  titles_exclude: [senior, sr, staff, lead, principal, manager, director, head, architect, vp, vice president, president, II, III, IV, "2", "3", "4"]
+  # These roles rank higher.
+  titles_priority: [data scientist, data science, applied scientist, machine learning, ML engineer, AI engineer, AI/ML, AI intern, generative AI, genai, LLM, NLP]
+  locations: [India, Bengaluru, Bangalore, Mumbai, Gurugram, Gurgaon, Delhi, Noida, Hyderabad, Pune, Chennai]
+  include_remote: true                # remote jobs with no country restriction
+  max_age_days: 30
+  max_years_required: 2               # skip jobs asking for more experience than this
+  notes: >                            # anything Claude should know when scoring
+    Graduating in 2027. Open to internships and entry-level full-time roles.
+
+scoring:
+  engine: auto                        # auto: Claude if set up, else basic. Or: claude, basic
+  model: claude-opus-5-6
+  max_jobs_per_run: 40                # limits what one run can cost
+
+# Add more with: python -m jobfinder discover https://company.com
+companies:
+  - {name: Razorpay, platform: greenhouse, id: razorpaysoftwareprivatelimited}
+  - {name: Groww, platform: greenhouse, id: groww}
+  - {name: CRED, platform: lever, id: cred}
+  - {name: Paytm, platform: lever, id: paytm}
+  - {name: Meesho, platform: lever, id: meesho}
+  - {name: Swiggy, platform: smartrecruiters, id: swiggy}
+  - {name: Sarvam AI, platform: ashby, id: sarvam}
+  - {name: FamPay, platform: lever, id: fampay}
+  - {name: InMobi, platform: greenhouse, id: inmobi}
+  - {name: Glance, platform: greenhouse, id: glance}
+  - {name: Tekion, platform: ashby, id: tekion}
+  - {name: Atlan, platform: ashby, id: atlan}
+  - {name: HackerRank, platform: greenhouse, id: hackerrank}
+  - {name: Observe.AI, platform: greenhouse, id: observeai}
+  - {name: Stripe, platform: greenhouse, id: stripe}
+  - {name: Airwallex, platform: ashby, id: airwallex}
+  - {name: Wise, platform: smartrecruiters, id: wise}
+  - {name: Databricks, platform: greenhouse, id: databricks}
+  - {name: MongoDB, platform: greenhouse, id: mongodb}
+  - {name: Rubrik, platform: greenhouse, id: rubrik}
+  - {name: Snowflake, platform: ashby, id: snowflake}
+  - {name: OpenAI, platform: ashby, id: openai}
+  - {name: Anthropic, platform: greenhouse, id: anthropic}
+  - {name: Okta, platform: greenhouse, id: okta}
+  - {name: Zeta, platform: lever, id: zeta}
+  - {name: Nium, platform: lever, id: nium}
+  - {name: Tala, platform: lever, id: tala}
+  - {name: Truecaller, platform: greenhouse, id: truecaller}
+  - {name: ixigo, platform: smartrecruiters, id: ixigo}
+  - {name: Freshworks, platform: smartrecruiters, id: freshworks}
+  - {name: Mindtickle, platform: lever, id: mindtickle}
+  - {name: SpotDraft, platform: ashby, id: spotdraft}
+  - {name: Smallest AI, platform: ashby, id: smallest}
+  - {name: Lyzr, platform: ashby, id: lyzr}
+  - {name: Ema, platform: ashby, id: ema}
+  - {name: TrueFoundry, platform: greenhouse, id: truefoundry}
+  - {name: ElevenLabs, platform: ashby, id: elevenlabs}
+  - {name: Turing, platform: greenhouse, id: turing}
+  - {name: Sigmoid, platform: greenhouse, id: sigmoid}
+  - {name: NielsenIQ, platform: smartrecruiters, id: nielseniq}
+  - {name: Experian, platform: smartrecruiters, id: experian}
+  - {name: Bosch, platform: smartrecruiters, id: boschgroup}
+  - {name: PubMatic, platform: greenhouse, id: pubmatic}
+  - {name: Netradyne, platform: greenhouse, id: netradyne}
+  - {name: Tower Research, platform: greenhouse, id: towerresearchcapital}
+  - {name: Graviton Research, platform: greenhouse, id: gravitonresearchcapital}
+  - {name: AlphaGrep, platform: greenhouse, id: alphagrepsecurities}
+  - {name: Squarepoint, platform: greenhouse, id: squarepointcapital}
+  - {name: WorldQuant, platform: greenhouse, id: worldquant}
+  - {name: IMC, platform: greenhouse, id: imc}
+  - {name: Celonis, platform: greenhouse, id: celonis}
+  - {name: Fivetran, platform: greenhouse, id: fivetran}
+  - {name: ClickHouse, platform: ashby, id: clickhouse}
+  - {name: Supabase, platform: ashby, id: supabase}
+  - {name: Harness, platform: greenhouse, id: harnessinc}
+  - {name: Zscaler, platform: greenhouse, id: zscaler}
+  - {name: Druva, platform: greenhouse, id: druva}
+  - {name: Datadog, platform: greenhouse, id: datadog}
+  - {name: GitLab, platform: greenhouse, id: gitlab}
+  - {name: Twilio, platform: greenhouse, id: twilio}
