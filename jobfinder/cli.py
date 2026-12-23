@@ -23,12 +23,15 @@ from .scoring import Scorer
 from .sources import list_jobs, load_description
 from .store import Store
 
+# The requests go to many different sites, so this stays gentle on each one.
+COMPANIES_AT_ONCE = 20
+ADS_AT_ONCE = 32
 
 
 def fetch_all(config: Config) -> Tuple[List[Job], Dict[str, str]]:
     jobs: List[Job] = []
     failures: Dict[str, str] = {}
-    with ThreadPoolExecutor(8) as pool:
+    with ThreadPoolExecutor(COMPANIES_AT_ONCE) as pool:
         futures = [(c, pool.submit(list_jobs, c.name, c.platform, c.id)) for c in config.companies]
         for company, future in futures:
             try:
@@ -57,7 +60,7 @@ def shortlist(jobs: List[Job], matchers: List[Matcher], now: datetime) -> Tuple[
         return True
 
     unread = [job for job in kept if not job.description]
-    with ThreadPoolExecutor(8) as pool:
+    with ThreadPoolExecutor(ADS_AT_ONCE) as pool:
         described = list(pool.map(describe, unread))
     waiting = {job.key for job, ok in zip(unread, described) if not ok}
     dropped["could not be opened (will retry)"] = len(waiting)
