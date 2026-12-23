@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from jobfinder import sources
+from jobfinder import discover, sources
 from jobfinder.net import FetchError
 
 NOW = datetime(2026, 12, 23, tzinfo=timezone.utc)
@@ -101,3 +101,8 @@ def test_too_many_requests_waits_as_asked(monkeypatch):
 @pytest.mark.parametrize("text, days", [("Posted Today", 0), ("Posted Yesterday", 1), ("Posted 30+ Days Ago", 31), ("", None)])
 def test_workday_dates(text, days):
     assert sources._workday_date(text, NOW) == (None if days is None else NOW - timedelta(days=days))
+
+
+def test_workday_links_are_recognised():
+    page = '<a href="https://acme.wd5.myworkdayjobs.com/en-US/Careers/job/1">x</a> https://b.wd1.myworkdayjobs.com/wday/cxs'
+    assert discover.boards_in(page) == [("workday", "acme.wd5/Careers")]

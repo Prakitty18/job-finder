@@ -20,6 +20,7 @@ _PATTERNS: Tuple[Tuple[str, str], ...] = (
     ("smartrecruiters", r"api\.smartrecruiters\.com/v1/companies/" + _BOARD),
     ("smartrecruiters", r"(?:careers|jobs)\.smartrecruiters\.com/(?!oneclick-ui\b|sr-jobs\b)" + _BOARD),
 )
+_WORKDAY = re.compile(r"([\w-]+\.wd\d+)\.myworkdayjobs\.com/(?:[a-z]{2}-[A-Z]{2}/)?(?!wday\b)([\w-]+)")
 _CAREER_WORDS = re.compile(r"career|job|join[-_ ]?us|work[-_ ]?with[-_ ]?us|hiring|opening|vacanc", re.IGNORECASE)
 _MAX_PAGES = 8
 
@@ -59,6 +60,10 @@ def boards_in(page: str) -> List[Tuple[str, str]]:
             pair = (platform, unquote(match.group(1)).rstrip("."))
             if pair not in found:
                 found.append(pair)
+    for match in _WORKDAY.finditer(page):
+        pair = ("workday", f"{match.group(1)}/{match.group(2)}")
+        if pair not in found:
+            found.append(pair)
     return found
 
 
