@@ -36,6 +36,9 @@ _OTHER_DEGREE = _words(
 QUALIFICATIONS: Dict[str, Qualification] = {
     "PhD": Qualification(_words(r"\bph\.?\s?d\b|\bdoctorate\b"), _OTHER_DEGREE, at_start=True),
     "MBA": Qualification(_words(r"\bmba\b"), _OTHER_DEGREE, at_start=True),
+    "chartered accountant": Qualification(
+        _words(r"\bchartered accountant\b|\bcertified public accountant\b|\bcpa (?:licen[cs]e|certifi\w+|required)|\bqualified ca\b"),
+        _OTHER_DEGREE, at_start=True),
 }
 
 _UNPAID = _words(

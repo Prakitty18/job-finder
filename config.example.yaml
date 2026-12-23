@@ -22,6 +22,7 @@ defaults:
   missing_qualifications:
     - PhD
     - MBA
+    - chartered accountant
 
 profiles:
   data:
