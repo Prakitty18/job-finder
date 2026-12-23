@@ -16,6 +16,7 @@ class Preferences:
     titles_include: List[str]
     titles_exclude: List[str] = field(default_factory=list)
     titles_priority: List[str] = field(default_factory=list)
+    exclude_senior_titles: bool = False
     locations: List[str] = field(default_factory=list)  # "worldwide" accepts every location
     include_remote: bool = True
     max_age_days: float = 14

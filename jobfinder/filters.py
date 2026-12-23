@@ -7,6 +7,12 @@ from .config import Preferences
 from .models import Job
 from .text import first_phrase, normalize
 
+# "Chief of Staff" and "Lead Generation" are not senior by themselves.
+_SENIOR_TITLE = re.compile(
+    r"\b(?:s[eêé]nior|sr|principal|director|vice president|vp|svp|evp|head|president|(?<!chief of )staff|lead(?! generation))\b",
+    re.IGNORECASE,
+)
+
 _OPEN_REMOTE = {"", "remote", "anywhere", "global", "worldwide", "remote global", "remote worldwide"}
 
 _YEARS = re.compile(
@@ -55,7 +61,9 @@ def reject_reason(job: Job, prefs: Preferences, now: datetime) -> Optional[str]:
     """Why a job is dropped using list data alone, or None to keep it."""
     if not first_phrase(job.title, prefs.titles_include):
         return "different role"
-    if first_phrase(job.title, prefs.titles_exclude):
+    if first_phrase(job.title, prefs.titles_exclude) or (
+        prefs.exclude_senior_titles and _SENIOR_TITLE.search(job.title)
+    ):
         return "too senior or excluded title"
     if not location_ok(job, prefs):
         return "other location"
