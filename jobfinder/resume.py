@@ -6,6 +6,8 @@ class ResumeError(Exception):
 
 
 def read_resume(path: Path) -> str:
+    if not path.exists() and path.with_suffix(".txt").exists():
+        path = path.with_suffix(".txt")  # the cloud run gets a skills list instead of the real resume
     if not path.exists():
         raise ResumeError(f"resume not found: {path}")
     if path.suffix.lower() == ".pdf":
