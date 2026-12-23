@@ -71,3 +71,16 @@ Do these once. Keep the tokens to yourself: anyone who has them can write to you
 1. In Telegram, message **@BotFather**, send `/newbot` and follow the steps. Keep the **token** it gives you.
 2. Open your new bot and send it any message. A bot cannot write to you first.
 3. Message **@userinfobot** to get your numeric **chat id**.
+
+### 2. Google Sheet
+
+1. Create a blank Google Sheet, then open **Extensions → Apps Script**.
+2. Replace the code there with everything in `google/Code.gs`, and save.
+3. Under **Project Settings → Script properties**, add:
+   - `SECRET`: a long random password that you make up
+   - `TELEGRAM_BOT_TOKEN`
+   - `TELEGRAM_CHAT_ID`
+4. Back in the editor, choose the function `setup` and press **Run**. Allow the permissions. A Telegram message confirms that it works.
+5. **Deploy → New deployment → Web app**. Set *Execute as* to **Me** and *Who has access* to **Anyone**. Copy the **web app URL**.
+
+"Anyone" lets GitHub reach the script; every request without your `SECRET` is refused. If you change the script later, use **Deploy → Manage deployments → Edit → New version**, which keeps the same URL.
