@@ -35,6 +35,12 @@ jobs:
           mkdir -p resumes
           printf '%s' "$RESUME_DATA" > resumes/data.txt
           printf '%s' "$RESUME_BUSINESS" > resumes/business.txt
+      - name: Bring back the ads read by earlier runs
+        uses: actions/cache@v6
+        with:
+          path: data/ads.db
+          key: ads-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ads-
       - name: Find new jobs
         env:
           ROLE_RADAR_SHEET_URL: ${{ secrets.ROLE_RADAR_SHEET_URL }}
