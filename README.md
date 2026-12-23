@@ -140,3 +140,11 @@ Everything is in `config.example.yaml` with comments. Settings under `defaults` 
 - **Titles:** a job is kept when its title contains a phrase from `titles_include`, or a topic *and* a role from `title_variants`. The second kind must also name a few of your skills.
 - **Experience:** up to 3 years is preferred, 4 is allowed, and 5 to 7 is kept only for an exceptional fit, marked **Stretch**.
 - **Deal-breakers:** ads that clearly require something in `missing_qualifications` are dropped. **Check this list**, and delete anything you do have.
+
+## How scoring works
+
+Fixed rules, so the same job and resume always give the same score. Up to 60 points for skills (optional ones count less), 10 or 25 for the title, and up to 15 for experience. Treat scores as a guide to what to read first: they compare words and don't understand meaning.
+
+## Repeats
+
+A job is a repeat when its id is already in the sheet, or when the same company posts the same title for the same place again within 60 days. One ad posted for many cities becomes one row.
