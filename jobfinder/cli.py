@@ -145,6 +145,7 @@ def run(args: argparse.Namespace) -> int:
     print()
     print(render_text(matches, now, args.top) if matches else "No matching jobs this time.")
     print(f"\nFull list ({len(matches)} jobs): {path}")
+    print(f"Sheet of every job so far: {store.sheet}")
     if args.daily:
         webbrowser.open(path.as_uri())
     return 0

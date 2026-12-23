@@ -1,4 +1,5 @@
 """The memory of every job you have been given, so nothing is listed twice."""
+import csv
 import hashlib
 import sqlite3
 from datetime import datetime, timedelta, timezone
@@ -61,10 +62,11 @@ def _known(rows: List[Any]) -> Known:
 
 
 class LocalStore:
-    """A database file."""
+    """A database file, plus listings.csv: a copy you can open in Excel."""
 
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
+        self.sheet = path.parent / "listings.csv"
         self._db = sqlite3.connect(str(path))
         self._db.execute(f"CREATE TABLE IF NOT EXISTS listings ({', '.join(COLUMNS[:-1])}, id TEXT PRIMARY KEY)")
 
@@ -84,3 +86,20 @@ class LocalStore:
                 f"INSERT OR IGNORE INTO listings VALUES ({', '.join('?' * len(COLUMNS))})",
                 [tuple(row[c] for c in COLUMNS) for row in rows],
             )
+        self._write_sheet()
+
+    def _write_sheet(self) -> None:
+        shown = COLUMNS[:-2]
+        rows = self._db.execute(f"SELECT {', '.join(shown)} FROM listings ORDER BY first_seen DESC, score DESC")
+        try:
+            with self.sheet.open("w", newline="", encoding="utf-8-sig") as file:
+                writer = csv.writer(file)
+                writer.writerow(c.replace("_", " ").capitalize() for c in shown)
+                writer.writerows([_plain_text(value) for value in row] for row in rows)
+        except PermissionError:
+            print(f"  {self.sheet.name} is open in another program, so it was not updated. The next run will update it.")
+
+
+def _plain_text(value: Any) -> Any:
+    """Stop Excel from running text that looks like a formula; ads are written by strangers."""
+    return f"'{value}" if isinstance(value, str) and value[:1] in ("=", "+", "-", "@") else value

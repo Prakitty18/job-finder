@@ -52,6 +52,15 @@ def test_history_from_the_first_version_is_kept(tmp_path):
     memory.close()
 
 
+def test_local_sheet_is_readable_and_safe(tmp_path):
+    memory = LocalStore(tmp_path / "jobs.db")
+    memory.add([row(title='=HYPERLINK("http://bad")')])
+    memory.add([row(title='=HYPERLINK("http://bad")')])
+    memory.close()
+    lines = memory.sheet.read_text(encoding="utf-8-sig").splitlines()
+    assert len(lines) == 2 and "'=HYPERLINK" in lines[1]
+
+
 WORKDAY_LIST = {"total": 1, "jobPostings": [
     {"title": "Data Scientist", "externalPath": "/job/Pune/Data-Scientist_JR7", "locationsText": "2 Locations", "postedOn": "Posted 3 Days Ago"},
     {"bulletFields": []}]}
