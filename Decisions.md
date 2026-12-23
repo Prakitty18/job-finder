@@ -11,6 +11,11 @@ Major design choices, newest first, with what was rejected and why.
 - *Saving a database file in the repository:* a commit every 3 hours, and job history in git.
 - *The official Google Sheets API:* needs a Google Cloud project and a key file. The script needs one URL and one password.
 
+## 2026-12-23: The late-run check lives outside GitHub
+**Chosen:** the Google script checks every hour whether a run finished in the last 5 hours.
+**Why:** GitHub says scheduled runs can be delayed or dropped. A check that runs on GitHub would be delayed with them.
+**Rejected:** *healthchecks.io*, which works well but is one more account.
+
 ## 2026-12-23: Record first, alert second
 **Chosen:** a job is written to the sheet, sent to Telegram, and only then marked as alerted.
 **Why:** if Telegram fails, the job stays unmarked and the next run sends it. In the worst case an alert arrives twice; it never goes missing.
