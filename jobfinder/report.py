@@ -1,14 +1,8 @@
 import html
 from datetime import datetime
-from typing import Dict, List, NamedTuple
+from typing import Dict, List
 
-from .models import Job, Score
-
-
-class Match(NamedTuple):
-    job: Job
-    score: Score
-    is_new: bool
+from .models import Job, Match
 
 
 def age(job: Job, now: datetime) -> str:

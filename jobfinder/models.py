@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import List, Optional
+from typing import List, NamedTuple, Optional
 
 
 @dataclass
@@ -29,3 +29,9 @@ class Score:
     matches: List[str] = field(default_factory=list)
     gaps: List[str] = field(default_factory=list)
     skill_match: float = 0.0  # share of the listed skills you have, 0 to 1
+
+
+class Match(NamedTuple):
+    job: Job
+    score: Score
+    is_new: bool

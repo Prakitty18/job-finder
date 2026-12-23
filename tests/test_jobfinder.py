@@ -5,9 +5,9 @@ import pytest
 from jobfinder import cli, discover, schedule, sources
 from jobfinder.config import ConfigError, Preferences, load
 from jobfinder.filters import reject_reason, required_years
-from jobfinder.models import Job, Score
+from jobfinder.models import Job, Match, Score
 from jobfinder.net import FetchError
-from jobfinder.report import Match, render_html
+from jobfinder.report import render_html
 from jobfinder.resume import ResumeError, read_resume
 from jobfinder.schedule import ScheduleError
 from jobfinder.scoring import Scorer, skills_in

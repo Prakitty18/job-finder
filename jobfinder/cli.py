@@ -13,9 +13,9 @@ from . import schedule
 from .config import Config, ConfigError, load
 from .discover import discover
 from .filters import reject_reason, required_years
-from .models import Job
+from .models import Job, Match
 from .net import FetchError
-from .report import Match, render_html, render_text
+from .report import render_html, render_text
 from .resume import ResumeError, read_resume
 from .schedule import ScheduleError
 from .scoring import Scorer
