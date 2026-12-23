@@ -1,5 +1,7 @@
 """The sheet, Telegram, repeats, Workday and the cloud run. Nothing here touches the internet."""
+import re
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
@@ -10,6 +12,7 @@ from jobfinder.notify import MAX_JOBS, build_messages
 from jobfinder.store import LocalStore, to_row
 
 NOW = datetime(2026, 12, 23, tzinfo=timezone.utc)
+ROOT = Path(__file__).resolve().parent.parent
 
 
 @pytest.fixture(autouse=True)
@@ -281,3 +284,9 @@ def test_cloud_run_needs_its_settings(cloud, monkeypatch, capsys):
     monkeypatch.delenv("TELEGRAM_BOT_TOKEN")
     assert cli.main(cloud.command) == 2
     assert "README" in capsys.readouterr().err
+
+
+def test_script_and_python_agree_on_columns():
+    script = (ROOT / "google" / "Code.gs").read_text(encoding="utf-8")
+    block = script[script.index("const COLUMNS"):script.index("};", script.index("const COLUMNS"))]
+    assert set(re.findall(r": '(\w+)'", block)) == set(store.COLUMNS) | {"status", "notes"}
