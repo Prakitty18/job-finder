@@ -63,6 +63,13 @@ def test_worldwide_accepts_any_place(example):
 
 
 @pytest.mark.parametrize("sentence, reason", [
+    ("PhD in Computer Science required", "requires PhD"),
+    ("- PhD in Physics or a related field", "requires PhD"),
+    ("Master's or PhD in a quantitative field required", None),
+    ("PhD preferred", None),
+    ("You will work with PhDs and engineers", None),
+    ("PhD or a recent publication in the field", None),
+    ("Active enrollment in a Ph.D. or Master's program is required", None),
     ("This is an unpaid internship", "unpaid"),
     ("Up to 10 days of unpaid leave", None),
     ("Compensation is commission only", "commission only"),
@@ -72,7 +79,18 @@ def test_worldwide_accepts_any_place(example):
 ])
 def test_dealbreakers(example, sentence, reason):
     ad = job(description=f"Python and SQL.\n{sentence}")
-    assert find_dealbreaker(ad, example["data"]) == reason
+    assert find_dealbreaker(ad, ad.description, example["data"]) == reason
+
+
+@pytest.mark.parametrize("title, kept", [
+    ("AI PhD Intern", False), ("AI Intern - BS/MS/PhD", True)])
+def test_qualification_in_the_title(example, title, kept):
+    assert (find_dealbreaker(job(title=title), SKILL_LINE, example["data"]) is None) is kept
+
+
+def test_optional_section_is_not_a_requirement(example):
+    ad = job(description=f"Requirements:\n{SKILL_LINE}\nNice to have:\nPhD in Statistics")
+    assert isinstance(matcher("data", example["data"]).judge(ad, NOW), Score)
 
 
 @pytest.mark.parametrize("years, skills, kept", [
@@ -140,6 +158,7 @@ def test_original_config_format_still_works(tmp_path):
     ("profiles: {a: {titles_include: [x]}}", "resume"),
     ("profiles: {a: {resume: r.pdf}}", "titles_include"),
     ("profiles: {a: {resume: r.pdf, titles_include: [x], typo: 1}}", "typo"),
+    ("profiles: {a: {resume: r.pdf, titles_include: [x], missing_qualifications: [Pilot]}}", "Pilot"),
     ("profiles: {a: {resume: r.pdf, titles_include: [x], title_variants: {topics: [x]}}}", "roles"),
 ])
 def test_profile_mistakes_are_explained(tmp_path, text, message):

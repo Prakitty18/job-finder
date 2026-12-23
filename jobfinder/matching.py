@@ -8,7 +8,7 @@ from .config import Profile
 from .dealbreakers import find_dealbreaker
 from .filters import reject_reason, title_match
 from .models import Job, Match, Score
-from .scoring import Scorer
+from .scoring import Scorer, split_optional
 from .text import normalize
 
 _STRETCH_MIN_SKILLS = 6  # "8 of 10 skills" is an exceptional fit; "1 of 1" is not
@@ -32,7 +32,8 @@ class Matcher:
         reason = reject_reason(job, self.prefs, now)  # details can correct the date and location
         if reason:
             return reason
-        reason = find_dealbreaker(job, self.prefs)
+        required_text, _ = split_optional(job.description)
+        reason = find_dealbreaker(job, required_text, self.prefs)
         if reason:
             return reason
         score = self.scorer.score(job)

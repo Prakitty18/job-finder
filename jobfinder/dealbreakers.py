@@ -1,18 +1,41 @@
-"""Rules that read the full ad: unpaid work and scams.
+"""Rules that read the full ad: unpaid work, scams, and mandatory things you don't have.
 
 When the wording is unclear the job is kept: a wrongly kept job costs a glance, while a
 wrongly dropped one is never seen.
 """
 import re
-from typing import List, Optional, Pattern
+from typing import Dict, List, NamedTuple, Optional, Pattern
 
 from .config import Preferences
 from .models import Job
 
 
+class Qualification(NamedTuple):
+    mention: Pattern[str]
+    alternative: Optional[Pattern[str]] = None  # wording that offers another way to qualify
+    at_start: bool = False  # a bullet that simply starts with it ("PhD in Physics") is a requirement
+
+
 def _words(pattern: str) -> Pattern[str]:
     return re.compile(pattern, re.IGNORECASE)
 
+
+_MUST = _words(
+    r"\b(?:must|required?|requires|requirement|mandatory|only|essential|need(?:ed)?|necessary|"
+    r"active|obtain|eligible|hold)\b"
+)
+_OPTIONAL = _words(
+    r"\b(?:prefer(?:red|ably|ence)?|plus|bonus|nice|desirable|desired|advantage|asset|ideally|beneficial|"
+    r"not (?:required|necessary|mandatory|needed)|no .{0,30}required)\b"
+)
+_OTHER_DEGREE = _words(
+    r"\bbachelor|\bmaster|\bb\.?\s?(?:s|a|e|sc|tech)\b|\bm\.?\s?(?:s|a|e|sc|tech)\b|\bundergraduate|\bgraduate degree"
+    r"|\bequivalent|\bany degree|\bengineering degree|\bor (?:a |an )?(?:recent|comparable|\d+\+? years)"
+)
+
+QUALIFICATIONS: Dict[str, Qualification] = {
+    "PhD": Qualification(_words(r"\bph\.?\s?d\b|\bdoctorate\b"), _OTHER_DEGREE, at_start=True),
+}
 
 _UNPAID = _words(
     r"\bunpaid (?:\w+ ){0,2}(?:intern(?:ship)?|position|role|opportunity|volunteer|work|traineeship)\b"
@@ -28,7 +51,18 @@ _NEGATED = _words(r"\b(?:never|not|no|don't|won't)\b[^.]{0,60}$")
 
 
 def _sentences(text: str) -> List[str]:
+    text = re.sub(r"\bPh\.\s?D\.?", "PhD", text)  # so its dots do not end the sentence
+    text = re.sub(r"\b([BM])\.\s?(S|A|E|Sc|Tech)\b\.?", r"\1\2", text)
     return [s.strip(" \t-*•·–—") for line in text.split("\n") for s in re.split(r"(?<=[.;!?])\s+", line) if s.strip()]
+
+
+def _requires(sentence: str, rule: Qualification) -> bool:
+    mention = rule.mention.search(sentence)
+    if not mention or _OPTIONAL.search(sentence):
+        return False
+    if rule.alternative and rule.alternative.search(sentence):
+        return False
+    return bool(_MUST.search(sentence)) or (rule.at_start and mention.start() == 0)
 
 
 def _stated(pattern: Pattern[str], sentences: List[str]) -> bool:
@@ -40,8 +74,8 @@ def _stated(pattern: Pattern[str], sentences: List[str]) -> bool:
     return False
 
 
-def find_dealbreaker(job: Job, prefs: Preferences) -> Optional[str]:
-    """Why an ad is ruled out, or None."""
+def find_dealbreaker(job: Job, required_text: str, prefs: Preferences) -> Optional[str]:
+    """Why an ad is ruled out, or None. `required_text` is the ad without its optional parts."""
     if prefs.exclude_unpaid:
         everything = _sentences(f"{job.title}\n{job.description}")
         if _stated(_UNPAID, everything):
@@ -50,4 +84,10 @@ def find_dealbreaker(job: Job, prefs: Preferences) -> Optional[str]:
             return "commission only"
         if _stated(_SCAM, everything):
             return "asks for money"
+    sentences = _sentences(required_text)
+    for name in prefs.missing_qualifications:
+        rule = QUALIFICATIONS[name]
+        in_title = rule.at_start and rule.mention.search(job.title) and not rule.alternative.search(job.title)
+        if in_title or any(_requires(sentence, rule) for sentence in sentences):
+            return f"requires {name}"
     return None

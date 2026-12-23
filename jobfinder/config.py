@@ -35,6 +35,7 @@ class Preferences:
     stretch_max_years: int = 0  # 0 turns off the "exceptional fit" exception
     stretch_min_match: float = 0.8
     exclude_unpaid: bool = False
+    missing_qualifications: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -70,6 +71,8 @@ def _build(cls: Any, data: Any, where: str) -> Any:
 
 
 def _build_profile(name: str, settings: Any, defaults: Dict[str, Any], folder: Path) -> Profile:
+    from .dealbreakers import QUALIFICATIONS
+
     if not isinstance(settings, dict):
         raise ConfigError(f"'{name}' should be a group of settings")
     merged = {**defaults, **settings}
@@ -80,7 +83,14 @@ def _build_profile(name: str, settings: Any, defaults: Dict[str, Any], folder: P
         raise ConfigError(f"'titles_include' is missing from '{name}'")
     if merged.get("title_variants"):
         merged["title_variants"] = _build(TitleVariants, merged["title_variants"], f"{name}: title_variants")
-    return Profile(name, (folder / Path(str(resume)).expanduser()).resolve(), _build(Preferences, merged, name))
+    preferences = _build(Preferences, merged, name)
+    unknown = set(preferences.missing_qualifications) - set(QUALIFICATIONS)
+    if unknown:
+        raise ConfigError(
+            f"'{name}': unknown missing_qualifications: {', '.join(sorted(map(str, unknown)))}. "
+            f"Choose from: {', '.join(QUALIFICATIONS)}"
+        )
+    return Profile(name, (folder / Path(str(resume)).expanduser()).resolve(), preferences)
 
 
 def load(path: Path) -> Config:
