@@ -257,3 +257,13 @@ companies:
   - {name: Datadog, platform: greenhouse, id: datadog}
   - {name: GitLab, platform: greenhouse, id: gitlab}
   - {name: Twilio, platform: greenhouse, id: twilio}
+  # Only jobs from the last 3 days are read from Workday sites, to keep requests low. Cisco is
+  # left out because its list is not sorted by date.
+  # Workday ids are the start of the careers address: <company>.<wdN>/<site>
+  - {name: NVIDIA, platform: workday, id: nvidia.wd5/NVIDIAExternalCareerSite}
+  - {name: Adobe, platform: workday, id: adobe.wd5/external_experienced}
+  - {name: Salesforce, platform: workday, id: salesforce.wd12/External_Career_Site}
+  - {name: Intel, platform: workday, id: intel.wd1/External}
+  - {name: Workday, platform: workday, id: workday.wd5/Workday}
+  - {name: HP, platform: workday, id: hp.wd5/ExternalCareerSite}
+  - {name: Zoom, platform: workday, id: zoom.wd5/Zoom}
