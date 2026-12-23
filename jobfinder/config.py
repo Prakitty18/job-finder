@@ -25,6 +25,13 @@ class Preferences:
 
 
 @dataclass
+class Profile:
+    name: str
+    resume: Path
+    preferences: Preferences
+
+
+@dataclass
 class Company:
     name: str
     platform: str

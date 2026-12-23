@@ -1,0 +1,54 @@
+"""Decide whether a job fits each profile, and merge the answers into one listing per job."""
+from collections import Counter
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Iterable, List, Optional, Tuple, Union
+
+from .config import Profile
+from .filters import reject_reason
+from .models import Job, Match, Score
+from .scoring import Scorer
+
+
+@dataclass
+class Matcher:
+    profile: Profile
+    scorer: Scorer
+
+    @property
+    def prefs(self):
+        return self.profile.preferences
+
+    def might_fit(self, job: Job, now: datetime) -> Optional[str]:
+        """Cheap check on the job list alone. Returns why it is dropped, or None."""
+        return reject_reason(job, self.prefs, now)
+
+    def judge(self, job: Job, now: datetime) -> Union[Score, str]:
+        """Full check once the description is known: a score, or why the job is dropped."""
+        reason = reject_reason(job, self.prefs, now)  # details can correct the date and location
+        if reason:
+            return reason
+        score = self.scorer.score(job)
+        if job.min_years is not None and job.min_years > self.prefs.max_years_required:
+            return "asks for more experience"
+        return score
+
+
+def first_reason(reasons: Iterable[str]) -> str:
+    """One reason to report when every profile rejects a job: the one that got furthest."""
+    reasons = list(reasons)
+    return next((r for r in reasons if r != "different role"), reasons[0])
+
+
+def judge_all(jobs: List[Job], matchers: List[Matcher], now: datetime) -> Tuple[List[Match], Counter]:
+    """Score each job against every profile; the best score wins, so a job is listed only once."""
+    matches, dropped = [], Counter()
+    for job in jobs:
+        answers = {m.profile.name: m.judge(job, now) for m in matchers}
+        scores = {name: a for name, a in answers.items() if isinstance(a, Score)}
+        if not scores:
+            dropped[first_reason(answers.values())] += 1
+            continue
+        fits = sorted(scores, key=lambda name: -scores[name].score)
+        matches.append(Match(job, scores[fits[0]], True, tuple(fits)))
+    return matches, dropped
