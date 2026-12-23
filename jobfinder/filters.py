@@ -57,9 +57,19 @@ def location_ok(job: Job, prefs: Preferences) -> bool:
     return prefs.include_remote and job.remote and normalize(job.location) in _OPEN_REMOTE
 
 
+def title_match(title: str, prefs: Preferences) -> Optional[str]:
+    """'listed' for a title you named, 'variant' for a topic plus a role, else None."""
+    if first_phrase(title, prefs.titles_include):
+        return "listed"
+    variants = prefs.title_variants
+    if variants and first_phrase(title, variants.topics) and first_phrase(title, variants.roles):
+        return "variant"
+    return None
+
+
 def reject_reason(job: Job, prefs: Preferences, now: datetime) -> Optional[str]:
     """Why a job is dropped using list data alone, or None to keep it."""
-    if not first_phrase(job.title, prefs.titles_include):
+    if not title_match(job.title, prefs):
         return "different role"
     if first_phrase(job.title, prefs.titles_exclude) or (
         prefs.exclude_senior_titles and _SENIOR_TITLE.search(job.title)

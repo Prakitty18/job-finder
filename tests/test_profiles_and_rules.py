@@ -30,6 +30,7 @@ def test_original_config_format_still_works(tmp_path):
     ("profiles: {a: {titles_include: [x]}}", "resume"),
     ("profiles: {a: {resume: r.pdf}}", "titles_include"),
     ("profiles: {a: {resume: r.pdf, titles_include: [x], typo: 1}}", "typo"),
+    ("profiles: {a: {resume: r.pdf, titles_include: [x], title_variants: {topics: [x]}}}", "roles"),
 ])
 def test_profile_mistakes_are_explained(tmp_path, text, message):
     with pytest.raises(ConfigError, match=message):

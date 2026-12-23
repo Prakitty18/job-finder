@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import yaml
 
@@ -12,10 +12,19 @@ class ConfigError(Exception):
 
 
 @dataclass
+class TitleVariants:
+    """Accept unlisted titles that pair a topic with a role, such as 'Associate - Data & AI'."""
+    topics: List[str]
+    roles: List[str]
+    min_skill_matches: int = 4  # the ad must also name this many skills from your resume
+
+
+@dataclass
 class Preferences:
     titles_include: List[str]
     titles_exclude: List[str] = field(default_factory=list)
     titles_priority: List[str] = field(default_factory=list)
+    title_variants: Optional[TitleVariants] = None
     exclude_senior_titles: bool = False
     locations: List[str] = field(default_factory=list)  # "worldwide" accepts every location
     include_remote: bool = True
@@ -65,6 +74,8 @@ def _build_profile(name: str, settings: Any, defaults: Dict[str, Any], folder: P
         raise ConfigError(f"'resume' is missing from '{name}'")
     if not merged.get("titles_include"):
         raise ConfigError(f"'titles_include' is missing from '{name}'")
+    if merged.get("title_variants"):
+        merged["title_variants"] = _build(TitleVariants, merged["title_variants"], f"{name}: title_variants")
     return Profile(name, (folder / Path(str(resume)).expanduser()).resolve(), _build(Preferences, merged, name))
 
 
