@@ -38,6 +38,20 @@ SKILLS: Dict[str, Tuple[str, ...]] = {
     "Redis": ("redis",), "MongoDB/NoSQL": ("mongodb", "nosql", "dynamodb", "cassandra"),
     "Microservices": ("microservice", "distributed system"), "Algorithms": ("data structure", "algorithm"),
     "Linux": ("linux", "unix"), "Git": ("git", "github", "gitlab"),
+    # Business, product and program roles
+    "Product management": ("product management", "product roadmap", "product strategy", "product requirement", "prd"),
+    "Stakeholder management": ("stakeholder", "stakeholder management"),
+    "Market research": ("market research", "market sizing", "competitor analysis", "competitive analysis", "competitor intelligence", "competitive intelligence"),
+    "Go-to-market": ("go to market", "gtm"),
+    "Business strategy": ("business strategy", "corporate strategy", "growth strategy", "strategic planning"),
+    "User acquisition/retention": ("user acquisition", "customer acquisition", "user retention", "customer retention", "growth marketing", "funnel"),
+    "Financial modelling": ("financial modelling", "financial modeling", "financial analysis", "valuation"),
+    "Project management": ("project management", "program management", "programme management"),
+    "Agile/Scrum": ("agile", "scrum", "jira"), "User research": ("user research", "usability", "customer interview"),
+    "Business development": ("business development", "partnership"),
+    "Process improvement": ("process improvement", "process optimization", "process optimisation", "six sigma", "operational excellence"),
+    "Pricing": ("pricing",), "CRM": ("crm", "hubspot"), "Supply chain": ("supply chain",),
+    "Operations research": ("operations research",), "KPIs": ("kpi", "okr"), "Presentations": ("powerpoint", "presentation"),
 }
 
 # Names that are also everyday words ("the rest of", "you will excel"), so case matters.
