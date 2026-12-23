@@ -43,7 +43,8 @@ def html_to_text(value: str, escaped: bool = False) -> str:
 
 def normalize(value: str) -> str:
     """Lower-case words separated by single spaces, so 'AI/ML Engineer' == 'ai ml engineer'."""
-    return " ".join(re.sub(r"[^a-z0-9+#]+", " ", value.lower()).split())
+    value = re.sub(r"['’]", "", value.lower())  # "Founder's Office" == "Founders Office"
+    return " ".join(re.sub(r"[^a-z0-9+#]+", " ", value).split())
 
 
 def first_phrase(text: str, phrases: Iterable[str]) -> Optional[str]:
