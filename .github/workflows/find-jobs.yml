@@ -1,0 +1,35 @@
+name: Find jobs
+
+on:
+  workflow_dispatch: # adds a "Run workflow" button
+
+permissions:
+  contents: read
+
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Prepare settings
+        env:
+          RESUME_DATA: ${{ secrets.RESUME_DATA }}
+          RESUME_BUSINESS: ${{ secrets.RESUME_BUSINESS }}
+        run: |
+          [ -f config.yaml ] || cp config.example.yaml config.yaml
+          mkdir -p resumes
+          printf '%s' "$RESUME_DATA" > resumes/data.txt
+          printf '%s' "$RESUME_BUSINESS" > resumes/business.txt
+      - name: Find new jobs
+        env:
+          ROLE_RADAR_SHEET_URL: ${{ secrets.ROLE_RADAR_SHEET_URL }}
+          ROLE_RADAR_SHEET_SECRET: ${{ secrets.ROLE_RADAR_SHEET_SECRET }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -m jobfinder run --cloud

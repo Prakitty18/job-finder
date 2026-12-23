@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
+import yaml
 
 from jobfinder import cli, discover, notify, sources, store
 from jobfinder.models import Job, Match, Score
@@ -287,6 +288,14 @@ def test_cloud_run_needs_its_settings(cloud, monkeypatch, capsys):
     monkeypatch.delenv("TELEGRAM_BOT_TOKEN")
     assert cli.main(cloud.command) == 2
     assert "README" in capsys.readouterr().err
+
+
+def test_workflow_only_uses_known_settings():
+    text = (ROOT / ".github/workflows/find-jobs.yml").read_text(encoding="utf-8")
+    steps = yaml.safe_load(text)["jobs"]["search"]["steps"]
+    search = next(s for s in steps if "--cloud" in s.get("run", ""))
+    code = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "jobfinder").glob("*.py"))
+    assert all(f'"{name}"' in code for name in search["env"])
 
 
 # ---- the Google script, run for real in Node against a pretend spreadsheet ----
