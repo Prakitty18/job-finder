@@ -108,3 +108,14 @@ Do these once. Keep the tokens to yourself: anyone who has them can write to you
 4. When that works, add a **variable** (the tab next to Secrets) named `ROLE_RADAR_ON` with the value `true`. This turns on the schedule. Delete it to pause.
 
 The cloud uses `config.example.yaml`, so change titles, rules and companies there and push. If you add a profile, also add its resume secret to `find-jobs.yml`.
+
+### What reaches your phone
+
+| Message | Sent by | Means |
+|---|---|---|
+| 🎯 New jobs | the search | Best 15, with a link to the sheet for the rest |
+| ⚠️ A run failed | GitHub | Something broke; the link opens the log |
+| ⚠️ Not finished for 5 hours | Google | GitHub is late, skipped runs, or keeps failing. Repeats daily until fixed |
+| ✅ Running again | Google | The next run finished |
+
+If Telegram is down, unsent jobs are sent by the next run.
