@@ -8,12 +8,14 @@ from typing import Dict, List, NamedTuple, Optional, Pattern
 
 from .config import Preferences
 from .models import Job
+from .text import first_phrase
 
 
 class Qualification(NamedTuple):
     mention: Pattern[str]
     alternative: Optional[Pattern[str]] = None  # wording that offers another way to qualify
     at_start: bool = False  # a bullet that simply starts with it ("PhD in Physics") is a requirement
+    except_at_home: bool = False
 
 
 def _words(pattern: str) -> Pattern[str]:
@@ -41,7 +43,14 @@ QUALIFICATIONS: Dict[str, Qualification] = {
         _OTHER_DEGREE, at_start=True),
     "security clearance": Qualification(_words(r"\bsecurity clearance\b|\bTS/SCI\b")),
     "US citizenship": Qualification(_words(r"\bUS citizen(?:s|ship)?\b|\bunited states citizen(?:s|ship)?\b")),
+    "visa sponsorship": Qualification(
+        _words(
+            r"\b(?:unable|not able|cannot|can ?not|can't|won't|will not|do(?:es)? not|don't|not)\b[^.]{0,40}\bsponsor"
+            r"|\bno (?:visa |immigration |work )?sponsorship|\bwithout (?:[\w-]+ ){0,6}sponsorship"
+            r"|\bsponsorship (?:is |will )?(?:not|un)(?: be)? ?(?:available|offered|provided)"),
+        except_at_home=True),
 }
+_SELF_EVIDENT = {"visa sponsorship"}  # the wording itself states a requirement
 
 _UNPAID = _words(
     r"\bunpaid (?:\w+ ){0,2}(?:intern(?:ship)?|position|role|opportunity|volunteer|work|traineeship)\b"
@@ -63,13 +72,13 @@ def _sentences(text: str) -> List[str]:
     return [s.strip(" \t-*•·–—") for line in text.split("\n") for s in re.split(r"(?<=[.;!?])\s+", line) if s.strip()]
 
 
-def _requires(sentence: str, rule: Qualification) -> bool:
+def _requires(sentence: str, name: str, rule: Qualification) -> bool:
     mention = rule.mention.search(sentence)
     if not mention or _OPTIONAL.search(sentence):
         return False
     if rule.alternative and rule.alternative.search(sentence):
         return False
-    return bool(_MUST.search(sentence)) or (rule.at_start and mention.start() == 0)
+    return name in _SELF_EVIDENT or bool(_MUST.search(sentence)) or (rule.at_start and mention.start() == 0)
 
 
 def _stated(pattern: Pattern[str], sentences: List[str]) -> bool:
@@ -92,9 +101,12 @@ def find_dealbreaker(job: Job, required_text: str, prefs: Preferences) -> Option
         if _stated(_SCAM, everything):
             return "asks for money"
     sentences = _sentences(required_text)
+    at_home = bool(first_phrase(job.location, prefs.home_locations))
     for name in prefs.missing_qualifications:
         rule = QUALIFICATIONS[name]
+        if rule.except_at_home and at_home:
+            continue
         in_title = rule.at_start and rule.mention.search(job.title) and not rule.alternative.search(job.title)
-        if in_title or any(_requires(sentence, rule) for sentence in sentences):
-            return f"requires {name}"
+        if in_title or any(_requires(sentence, name, rule) for sentence in sentences):
+            return f"no {name}" if name == "visa sponsorship" else f"requires {name}"
     return None

@@ -75,6 +75,10 @@ def test_worldwide_accepts_any_place(example):
     ("Must hold an active security clearance", "requires security clearance"),
     ("U.S. citizenship is required for this role", "requires US citizenship"),
     ("We hire regardless of race, religion or citizenship. All required checks apply.", None),
+    ("We are unable to provide visa sponsorship for this position", "no visa sponsorship"),
+    ("Must be authorized to work in the US without the need for sponsorship", "no visa sponsorship"),
+    ("Visa sponsorship is available", None),
+    ("We do sponsor visas!", None),
     ("This is an unpaid internship", "unpaid"),
     ("Up to 10 days of unpaid leave", None),
     ("Compensation is commission only", "commission only"),
@@ -91,6 +95,11 @@ def test_dealbreakers(example, sentence, reason):
     ("AI PhD Intern", False), ("Product Manager MBA Intern", False), ("AI Intern - BS/MS/PhD", True)])
 def test_qualification_in_the_title(example, title, kept):
     assert (find_dealbreaker(job(title=title), SKILL_LINE, example["data"]) is None) is kept
+
+
+def test_visa_rule_does_not_apply_at_home(example):
+    ad = job(location="Pune, India", description="We do not offer visa sponsorship")
+    assert find_dealbreaker(ad, ad.description, example["data"]) is None
 
 
 def test_optional_section_is_not_a_requirement(example):

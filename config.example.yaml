@@ -19,12 +19,14 @@ defaults:
   exclude_unpaid: true                # unpaid, commission-only, or asks you to pay a fee
 
   # Skip ads that clearly REQUIRE one of these. Delete any that you do have.
+  # "visa sponsorship" skips jobs outside home_locations that refuse to sponsor a visa.
   missing_qualifications:
     - PhD
     - MBA
     - chartered accountant
     - security clearance
     - US citizenship
+    - visa sponsorship
 
 profiles:
   data:
