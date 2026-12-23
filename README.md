@@ -84,3 +84,27 @@ Do these once. Keep the tokens to yourself: anyone who has them can write to you
 5. **Deploy → New deployment → Web app**. Set *Execute as* to **Me** and *Who has access* to **Anyone**. Copy the **web app URL**.
 
 "Anyone" lets GitHub reach the script; every request without your `SECRET` is refused. If you change the script later, use **Deploy → Manage deployments → Edit → New version**, which keeps the same URL.
+
+### 3. GitHub
+
+1. Print the skills lists that stand in for your resumes, so that the resumes never leave your computer:
+
+   ```powershell
+   .\.venv\Scripts\python -m jobfinder skills
+   ```
+
+2. Under **Settings → Secrets and variables → Actions → Secrets**, add:
+
+   | Secret | Value |
+   |---|---|
+   | `RESUME_DATA` | the `data` line printed above |
+   | `RESUME_BUSINESS` | the `business` line printed above |
+   | `ROLE_RADAR_SHEET_URL` | the web app URL |
+   | `ROLE_RADAR_SHEET_SECRET` | the same `SECRET` as in the script |
+   | `TELEGRAM_BOT_TOKEN` | the bot token |
+   | `TELEGRAM_CHAT_ID` | the chat id |
+
+3. Open **Actions → Find jobs → Run workflow** to test it.
+4. When that works, add a **variable** (the tab next to Secrets) named `ROLE_RADAR_ON` with the value `true`. This turns on the schedule. Delete it to pause.
+
+The cloud uses `config.example.yaml`, so change titles, rules and companies there and push. If you add a profile, also add its resume secret to `find-jobs.yml`.
