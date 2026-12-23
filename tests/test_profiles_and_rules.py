@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 
 from jobfinder.config import ConfigError, Profile, load
-from jobfinder.filters import reject_reason
+from jobfinder.filters import reject_reason, title_match
 from jobfinder.matching import Matcher, judge_all
-from jobfinder.models import Job
+from jobfinder.models import Job, Score
 from jobfinder.scoring import CASED_SKILLS, SKILLS, Scorer, skills_in, skills_text
 
 NOW = datetime(2026, 12, 23, tzinfo=timezone.utc)
@@ -33,9 +33,38 @@ def matcher(name, prefs, resume=SKILL_LINE):
     return Matcher(Profile(name, Path("resume.txt"), prefs), Scorer(resume, prefs))
 
 
+# The ten titles that keyword lists alone were missing.
+@pytest.mark.parametrize("title", [
+    "Decisioning Analyst", "Customer Intelligence Analyst", "Commercial Excellence Analyst",
+    "AI Solutions Associate", "Business Intelligence Consultant", "Associate – Data & AI",
+    "Consultant – Advanced Analytics", "Technology Transformation Analyst", "Product Strategy Associate",
+    "Research Associate – AI", "Data Science Intern", "Graduate Programme - Data & Analytics",
+])
+def test_similar_titles_are_found(example, title):
+    assert "variant" in {title_match(title, prefs) for prefs in example.values()}
+
+
+@pytest.mark.parametrize("title, wanted", [
+    ("Associate Product Manager", True), ("Technical Program Manager", True), ("Growth Manager I", True),
+    ("Chief of Staff Associate", True), ("Founder's Office Associate", True), ("Risk Modelling Analyst", True),
+    ("Senior Technical Product Manager", False), ("Sr. Business Analyst", False), ("Staff Data Scientist", False),
+    ("Lead Data Engineer", False), ("Data Engineer Sênior", False), ("Director, Product Manager Tools", False), ("Data Entry Associate", False),
+    ("Data Center Engineer", False), ("Accountant", False), ("Nurse", False),
+])
+def test_example_titles(example, title, wanted):
+    reasons = [reject_reason(job(title=title), prefs, NOW) for prefs in example.values()]
+    assert (None in reasons) is wanted, reasons
+
+
 def test_worldwide_accepts_any_place(example):
     for place in ("Berlin, Germany", "Remote, US", "", "3 Locations"):
         assert reject_reason(job(location=place), example["data"], NOW) is None
+
+
+def test_similar_title_needs_matching_skills(example):
+    judge = matcher("data", example["data"]).judge
+    assert isinstance(judge(job(title="Decisioning Analyst"), NOW), Score)
+    assert "few matching skills" in judge(job(title="Decisioning Analyst", description="Python"), NOW)
 
 
 def test_job_that_fits_two_profiles_is_listed_once(example):
