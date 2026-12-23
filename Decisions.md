@@ -15,6 +15,14 @@ Major design choices, newest first, with what was rejected and why.
 **Chosen:** `exclude_senior_titles`, on top of the listed phrases.
 **Why:** a list of exact phrases misses "Sr. Business Analyst" or "Senior Technical Product Manager". "Chief of Staff" and "Lead Generation" are not treated as senior.
 
+## 2026-12-23: Read only the newest Workday jobs, slowly
+**Chosen:** the last 3 days per company, at most 5 requests every 2 seconds in total, and leave a server group alone after its first refusal. Ads already read are remembered for 30 days. A job whose ad is refused for a day is listed as "Unchecked" instead of being lost.
+**Why:** reading every page of 19 companies took about 770 requests plus 800 ads. Workday's bot check (Cloudflare) stepped in, a run took 17 minutes, and 284 ads could not be opened. The newest pages need about 100 requests, and a run every 3 hours still sees each new job.
+**Rejected:**
+- *Looking like a normal browser, or retrying until it works:* that is getting around a bot check, and it can get you blocked.
+- *Workday's sitemaps:* one request per company, but they have no dates and some stop at 100 jobs.
+- *Cisco:* its list is not sorted by date, so reading the newest pages would miss jobs.
+
 ## 2026-12-23: One row per job, even when it fits two profiles
 **Chosen:** the best-scoring profile is listed first under "Fits".
 **Rejected:** *a separate history per profile:* the same job would appear twice.
