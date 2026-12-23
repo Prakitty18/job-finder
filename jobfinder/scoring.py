@@ -117,7 +117,8 @@ class Scorer:
         experience, stated = self._experience(job)
         total = round(60 * overlap + title + experience)
         reason = f"{len(matches)} of {len(wanted)} listed skills are on your resume; {stated}."
-        return Score(max(0, min(total, 100)), reason, matches, gaps)
+        skill_match = len(matches) / len(wanted) if wanted else 0.0
+        return Score(max(0, min(total, 100)), reason, matches, gaps, skill_match)
 
     @staticmethod
     def _experience(job: Job) -> Tuple[int, str]:

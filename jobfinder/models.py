@@ -28,3 +28,4 @@ class Score:
     reason: str
     matches: List[str] = field(default_factory=list)
     gaps: List[str] = field(default_factory=list)
+    skill_match: float = 0.0  # share of the listed skills you have, 0 to 1
