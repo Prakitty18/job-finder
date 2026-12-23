@@ -34,6 +34,11 @@ _OTHER_DEGREE = _words(
     r"\bbachelor|\bmaster|\bb\.?\s?(?:s|a|e|sc|tech)\b|\bm\.?\s?(?:s|a|e|sc|tech)\b|\bundergraduate|\bgraduate degree"
     r"|\bequivalent|\bany degree|\bengineering degree|\bor (?:a |an )?(?:recent|comparable|\d+\+? years)"
 )
+_LANGUAGES = (
+    "arabic|cantonese|chinese|czech|danish|dutch|finnish|french|german|greek|hebrew|hungarian|indonesian|"
+    "italian|japanese|korean|mandarin|norwegian|polish|portuguese|romanian|russian|spanish|swedish|thai|"
+    "turkish|ukrainian|vietnamese"
+)
 
 QUALIFICATIONS: Dict[str, Qualification] = {
     "PhD": Qualification(_words(r"\bph\.?\s?d\b|\bdoctorate\b"), _OTHER_DEGREE, at_start=True),
@@ -49,8 +54,12 @@ QUALIFICATIONS: Dict[str, Qualification] = {
             r"|\bno (?:visa |immigration |work )?sponsorship|\bwithout (?:[\w-]+ ){0,6}sponsorship"
             r"|\bsponsorship (?:is |will )?(?:not|un)(?: be)? ?(?:available|offered|provided)"),
         except_at_home=True),
+    "foreign language": Qualification(
+        _words(rf"\b(?:fluen\w+|native|proficien\w+|business[- ]level|mother tongue|c1|c2)\b[^.]{{0,40}}\b(?:{_LANGUAGES})\b"
+               rf"|\b(?:{_LANGUAGES})\b[^.]{{0,25}}\b(?:fluen\w+|native|proficien\w+|required|mandatory|c1|c2|speaker)\b"),
+        _words(r"\benglish or\b|\bor (?:fluen|proficien|native)|\bor english\b|\bone (?:or more )?of\b|\bany (?:other|additional)\b")),
 }
-_SELF_EVIDENT = {"visa sponsorship"}  # the wording itself states a requirement
+_SELF_EVIDENT = {"visa sponsorship", "foreign language"}  # the wording itself states a requirement
 
 _UNPAID = _words(
     r"\bunpaid (?:\w+ ){0,2}(?:intern(?:ship)?|position|role|opportunity|volunteer|work|traineeship)\b"

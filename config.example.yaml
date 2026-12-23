@@ -27,6 +27,7 @@ defaults:
     - security clearance
     - US citizenship
     - visa sponsorship
+    - foreign language
 
 profiles:
   data:
