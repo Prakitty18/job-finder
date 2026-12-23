@@ -249,4 +249,7 @@ def list_jobs(company: str, platform: str, board: str) -> List[Job]:
 
 def load_description(job: Job) -> None:
     if not job.description and job.platform in _DETAILS:
-        job.description = _DETAILS[job.platform](job)
+        try:
+            job.description = _DETAILS[job.platform](job)
+        except (KeyError, TypeError, AttributeError) as error:
+            raise FetchError(f"unexpected {job.platform} job format ({error!r})") from error
