@@ -40,6 +40,7 @@ QUALIFICATIONS: Dict[str, Qualification] = {
         _words(r"\bchartered accountant\b|\bcertified public accountant\b|\bcpa (?:licen[cs]e|certifi\w+|required)|\bqualified ca\b"),
         _OTHER_DEGREE, at_start=True),
     "security clearance": Qualification(_words(r"\bsecurity clearance\b|\bTS/SCI\b")),
+    "US citizenship": Qualification(_words(r"\bUS citizen(?:s|ship)?\b|\bunited states citizen(?:s|ship)?\b")),
 }
 
 _UNPAID = _words(
@@ -56,6 +57,7 @@ _NEGATED = _words(r"\b(?:never|not|no|don't|won't)\b[^.]{0,60}$")
 
 
 def _sentences(text: str) -> List[str]:
+    text = re.sub(r"\bU\.\s?S\.?(?:A\.?)?(?=\W)", "US", text)
     text = re.sub(r"\bPh\.\s?D\.?", "PhD", text)  # so its dots do not end the sentence
     text = re.sub(r"\b([BM])\.\s?(S|A|E|Sc|Tech)\b\.?", r"\1\2", text)
     return [s.strip(" \t-*•·–—") for line in text.split("\n") for s in re.split(r"(?<=[.;!?])\s+", line) if s.strip()]

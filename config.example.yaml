@@ -24,6 +24,7 @@ defaults:
     - MBA
     - chartered accountant
     - security clearance
+    - US citizenship
 
 profiles:
   data:

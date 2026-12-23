@@ -73,6 +73,8 @@ def test_worldwide_accepts_any_place(example):
     ("MBA from a top school is mandatory", "requires MBA"),
     ("MBA or B.Tech required", None),
     ("Must hold an active security clearance", "requires security clearance"),
+    ("U.S. citizenship is required for this role", "requires US citizenship"),
+    ("We hire regardless of race, religion or citizenship. All required checks apply.", None),
     ("This is an unpaid internship", "unpaid"),
     ("Up to 10 days of unpaid leave", None),
     ("Compensation is commission only", "commission only"),
