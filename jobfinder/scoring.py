@@ -85,6 +85,13 @@ def skills_in(text: str) -> List[str]:
     return found + [name for name, pattern in CASED_SKILLS.items() if pattern.search(text)]
 
 
+def skills_text(skills: List[str]) -> str:
+    """A stand-in resume that scores the same as the real one but holds no personal details."""
+    return ("Skills list made by RoleRadar from a resume. It is used only for scoring and contains no personal "
+            "details, employers, dates or contact information. The skills that were found are listed here: "
+            + ", ".join(skills) + ",")
+
+
 def split_optional(description: str) -> Tuple[str, str]:
     """Split an ad into what it requires and what it calls optional."""
     required, optional, in_optional_section = [], [], False
