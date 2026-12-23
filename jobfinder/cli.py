@@ -13,7 +13,7 @@ from . import schedule
 from .config import Config, ConfigError, load
 from .discover import discover
 from .filters import required_years
-from .matching import Matcher, first_reason, judge_all
+from .matching import Matcher, first_reason, judge_all, merge_same_ad
 from .models import Job, Match
 from .net import FetchError
 from .report import render_html, render_text
@@ -114,9 +114,12 @@ def run(args: argparse.Namespace) -> int:
 
     store = Store(config_path.parent / "data" / "jobs.db")
     try:
-        matches = [m._replace(is_new=not store.was_shown(m.job)) for m in found]
+        found = [m._replace(is_new=not store.was_shown(m.job)) for m in found]
         if only_new:
-            matches = [m for m in matches if m.is_new]
+            found = [m for m in found if m.is_new]
+        home = [place for m in matchers for place in m.prefs.home_locations]
+        # New and already listed ads are merged apart, so a new city is never hidden by an old one.
+        matches = [m for state in (True, False) for m in merge_same_ad([f for f in found if f.is_new is state], home)]
         matches.sort(key=lambda m: (-m.score.score, -m.job.posted_at.timestamp(), m.job.key))
         print(f"Read {len(jobs):,} open jobs; {len(matches)} {'new ones ' if only_new else ''}fit your criteria.")
         if dropped:
@@ -127,7 +130,7 @@ def run(args: argparse.Namespace) -> int:
         days = max(m.prefs.max_age_days for m in matchers)
         page = render_html(matches, failures, len(jobs), len(config.companies) - len(failures), days, now)
         path = write_report(config_path.parent / "reports", page, now)
-        store.mark_shown([m.job for m in matches], now)
+        store.mark_shown([job for m in matches for job in m.jobs], now)
     finally:
         store.close()
     print()

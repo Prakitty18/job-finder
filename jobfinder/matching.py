@@ -2,12 +2,13 @@
 from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Iterable, List, Optional, Tuple, Union
+from typing import Dict, Iterable, List, Optional, Tuple, Union
 
 from .config import Profile
 from .filters import reject_reason, title_match
 from .models import Job, Match, Score
 from .scoring import Scorer
+from .text import normalize
 
 _STRETCH_MIN_SKILLS = 6  # "8 of 10 skills" is an exceptional fit; "1 of 1" is not
 
@@ -66,3 +67,17 @@ def judge_all(jobs: List[Job], matchers: List[Matcher], now: datetime) -> Tuple[
         fits = sorted(scores, key=lambda name: -scores[name].score)
         matches.append(Match(job, scores[fits[0]], True, tuple(fits)))
     return matches, dropped
+
+
+def merge_same_ad(matches: List[Match], home: List[str]) -> List[Match]:
+    """Companies post one ad per city. Show it once, linking to a home location when there is one."""
+    from .text import first_phrase
+
+    groups: Dict[Tuple[str, str], List[Match]] = {}
+    for match in matches:
+        groups.setdefault((match.job.company, normalize(match.job.title)), []).append(match)
+    merged = []
+    for group in groups.values():
+        group.sort(key=lambda m: (not first_phrase(m.job.location, home), -m.score.score, m.job.key))
+        merged.append(group[0]._replace(also=tuple(m.job for m in group[1:])))
+    return merged

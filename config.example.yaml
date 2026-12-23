@@ -4,6 +4,7 @@
 # Settings shared by every profile. A profile can override any of them.
 defaults:
   locations: [worldwide]              # or a list, such as [India, Singapore, London]
+  home_locations: [India, Bengaluru, Bangalore, Mumbai, Gurugram, Gurgaon, Delhi, Noida, Hyderabad, Pune, Chennai]
   include_remote: true                # only matters when locations is not worldwide
   max_age_days: 30
 

@@ -27,6 +27,7 @@ class Preferences:
     title_variants: Optional[TitleVariants] = None
     exclude_senior_titles: bool = False
     locations: List[str] = field(default_factory=list)  # "worldwide" accepts every location
+    home_locations: List[str] = field(default_factory=list)  # where you need no visa
     include_remote: bool = True
     max_age_days: float = 14
     preferred_years: int = 1

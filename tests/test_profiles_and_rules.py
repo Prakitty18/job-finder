@@ -6,8 +6,8 @@ import pytest
 
 from jobfinder.config import ConfigError, Profile, load
 from jobfinder.filters import reject_reason, title_match
-from jobfinder.matching import Matcher, judge_all
-from jobfinder.models import Job, Score
+from jobfinder.matching import Matcher, judge_all, merge_same_ad
+from jobfinder.models import Job, Match, Score
 from jobfinder.scoring import CASED_SKILLS, SKILLS, Scorer, skills_in, skills_text
 
 NOW = datetime(2026, 12, 23, tzinfo=timezone.utc)
@@ -85,6 +85,13 @@ def test_job_that_fits_two_profiles_is_listed_once(example):
     matchers = [matcher(name, prefs) for name, prefs in example.items()]
     matches, _ = judge_all([job(title="Product Analyst"), job(id="2", title="Chef")], matchers, NOW)
     assert len(matches) == 1 and set(matches[0].profiles) == {"data", "business"}
+
+
+def test_same_ad_in_many_cities_is_one_listing():
+    ads = [job(id=str(n), location=place) for n, place in enumerate(["Berlin", "Pune, India", "Paris"])]
+    (merged,) = merge_same_ad([Match(a, Score(50, "x"), True) for a in ads], ["India"])
+    assert merged.job.location == "Pune, India" and len(merged.jobs) == 3
+    assert "Berlin" in merged.places and "Paris" in merged.places
 
 
 def test_skills_text_scores_like_the_resume():
