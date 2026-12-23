@@ -4,14 +4,20 @@ import json
 import time
 import urllib.error
 import urllib.request
-from typing import Any, Tuple
+from typing import Any, Optional, Tuple
 
 USER_AGENT = "job-finder/0.1"
 MAX_BYTES = 40_000_000
 
 
 class FetchError(Exception):
-    pass
+    status: Optional[int] = None  # the HTTP code, when the site did answer
+
+
+def _failure(reason: str, status: Optional[int]) -> FetchError:
+    error = FetchError(reason)
+    error.status = status
+    return error
 
 
 def fetch(url: str, timeout: int = 25, retries: int = 2) -> Tuple[str, str]:
@@ -21,6 +27,7 @@ def fetch(url: str, timeout: int = 25, retries: int = 2) -> Tuple[str, str]:
     request = urllib.request.Request(
         url, headers={"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"}
     )
+    status = None
     for attempt in range(retries + 1):
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -29,14 +36,14 @@ def fetch(url: str, timeout: int = 25, retries: int = 2) -> Tuple[str, str]:
                     body = gzip.decompress(body)
                 return body.decode("utf-8", errors="replace"), response.geturl()
         except urllib.error.HTTPError as error:
-            reason = f"HTTP {error.code}"
+            reason, status = f"HTTP {error.code}", error.code
             if error.code != 429 and error.code < 500:
-                raise FetchError(reason) from error
+                raise _failure(reason, status) from error
         except (OSError, EOFError) as error:  # URLError, timeouts, resets, broken gzip
             reason = str(getattr(error, "reason", error)) or type(error).__name__
         if attempt < retries:
             time.sleep(1.5 * (attempt + 1))
-    raise FetchError(reason)
+    raise _failure(reason, status)
 
 
 def fetch_json(url: str) -> Any:
