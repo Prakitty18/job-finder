@@ -1,5 +1,8 @@
 """The sheet, Telegram, repeats, Workday and the cloud run. Nothing here touches the internet."""
+import json
 import re
+import shutil
+import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -284,6 +287,79 @@ def test_cloud_run_needs_its_settings(cloud, monkeypatch, capsys):
     monkeypatch.delenv("TELEGRAM_BOT_TOKEN")
     assert cli.main(cloud.command) == 2
     assert "README" in capsys.readouterr().err
+
+
+# ---- the Google script, run for real in Node against a pretend spreadsheet ----
+
+HARNESS = r"""
+const fs = require('fs'), vm = require('vm');
+const sheets = {}, props = { SECRET: 's', TELEGRAM_BOT_TOKEN: 't', TELEGRAM_CHAT_ID: '1' }, sent = [];
+let clock = Date.parse('2026-12-23T00:00:00Z');
+const chain = (extra = {}) => new Proxy(extra, { get: (o, k) => k in o ? o[k] : () => chain(extra) });
+function makeSheet() {
+  const grid = [];
+  const sheet = {
+    grid, getLastRow: () => grid.length, getLastColumn: () => Math.max(...grid.map((r) => r.length)),
+    getMaxRows: () => 5, insertRowsAfter() {}, setFrozenRows() {}, appendRow: (r) => grid.push(r), deleteRows: (s, n) => grid.splice(s - 1, n),
+    getRange: (r, c, h, w) => chain({
+      getValues: () => Array.from({ length: h }, (_, i) => Array.from({ length: w }, (_, j) => (grid[r - 1 + i] || [])[c - 1 + j] ?? '')),
+      setValues(v) { v.forEach((line, i) => line.forEach((x, j) => { (grid[r - 1 + i] ??= [])[c - 1 + j] = typeof x === 'string' ? x.replace(/^'/, '') : x; })); return chain(); },
+    }),
+  };
+  return sheet;
+}
+const book = { getSheetByName: (n) => sheets[n] || null, insertSheet: (n) => (sheets[n] = makeSheet()), getUrl: () => 'https://sheet' };
+class FakeDate extends Date { constructor(...a) { super(...(a.length ? a : [clock])); } static now() { return clock; } }
+const context = {
+  Date: FakeDate, JSON, Object, Set, Number, String, Math, Error,
+  SpreadsheetApp: { getActive: () => book, newDataValidation: () => chain() },
+  ScriptApp: { getProjectTriggers: () => [], deleteTrigger() {}, newTrigger: () => chain() },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props[k] ?? null, setProperty: (k, v) => { props[k] = v; }, deleteProperty: (k) => { delete props[k]; } }) },
+  LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+  ContentService: { MimeType: { JSON: 1 }, createTextOutput: (t) => ({ text: t, setMimeType() { return this; } }) },
+  UrlFetchApp: { fetch: (u, o) => sent.push(JSON.parse(o.payload).text) },
+};
+vm.createContext(context); vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), context);
+const post = (action, data = {}, secret = 's') => JSON.parse(context.doPost({ postData: { contents: JSON.stringify({ secret, action, ...data }) } }).text);
+const row = JSON.parse(process.argv[3]);
+const out = {};
+out.before = post('known');
+context.setup();
+out.wrong = post('known', {}, 'nope');
+out.unknown = post('constructor');
+out.added = [post('add', { rows: [row] }).added, post('add', { rows: [row] }).added];
+out.known = post('known');
+out.pending = post('pending').rows;
+post('mark_alerted', { ids: [row.id], at: 'now' });
+out.pendingAfter = post('pending').rows.length;
+out.status = sheets.Listings.grid[1][sheets.Listings.grid[0].indexOf('Status')];
+sent.length = 0;
+const hours = (n) => { for (let i = 0; i < n; i++) { clock += 3600000; context.checkLate(); } };
+hours(4); out.quiet = sent.length;
+hours(3); out.warned = sent.length;
+hours(24); out.reminded = sent.length;
+post('check_in', { checked: 5, new: 1, unreachable: '' }); out.recovered = sent[sent.length - 1];
+hours(4); out.final = sent.length;
+console.log(JSON.stringify(out));
+"""
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node.js is not installed")
+def test_google_script(tmp_path):
+    harness = tmp_path / "harness.js"
+    harness.write_text(HARNESS, encoding="utf-8")
+    listed = row(title="=1+1")
+    result = subprocess.run(["node", str(harness), str(ROOT / "google" / "Code.gs"), json.dumps(listed)],
+                            capture_output=True, text=True, encoding="utf-8", timeout=30)
+    assert result.returncode == 0, result.stderr
+    out = json.loads(result.stdout)
+    assert "setup()" in out["before"]["error"]
+    assert out["wrong"] == {"ok": False, "error": "wrong secret"} and not out["unknown"]["ok"]
+    assert out["added"] == [1, 0]
+    assert out["known"]["rows"] == [[listed["id"], listed["first_seen"]]] and out["known"]["link"] == "https://sheet"
+    assert out["pending"][0]["title"] == "=1+1" and out["pendingAfter"] == 0 and out["status"] == "New"
+    assert (out["quiet"], out["warned"], out["reminded"]) == (0, 1, 2)
+    assert "running again" in out["recovered"] and out["final"] == 3
 
 
 def test_script_and_python_agree_on_columns():

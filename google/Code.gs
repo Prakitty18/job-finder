@@ -1,9 +1,14 @@
 /**
- * RoleRadar's Google Sheet: keeps the list of jobs.
+ * RoleRadar's Google Sheet: keeps the list of jobs and warns you when the search stops running.
+ * It lives outside GitHub on purpose: something that watches GitHub must not depend on GitHub.
  *
  * Setup steps are in README.md. Script properties needed (Project Settings > Script properties):
  *   SECRET, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
  */
+const LATE_AFTER_HOURS = 5; // the search runs every 3 hours
+const REMIND_EVERY_HOURS = 24;
+const HOUR = 60 * 60 * 1000;
+
 // Sheet heading -> name used by the Python side. Columns can be moved, but not renamed.
 const COLUMNS = {
   'First seen': 'first_seen', 'Score': 'score', 'Fits': 'fits', 'Title': 'title', 'Company': 'company',
@@ -28,7 +33,12 @@ function setup() {
     runs.appendRow(['Finished', 'Jobs checked', 'New jobs', 'Companies not reached']);
     runs.setFrozenRows(1);
   }
-  sendTelegram('✅ RoleRadar is connected.');
+  ScriptApp.getProjectTriggers()
+    .filter((trigger) => trigger.getHandlerFunction() === 'checkLate')
+    .forEach((trigger) => ScriptApp.deleteTrigger(trigger));
+  ScriptApp.newTrigger('checkLate').timeBased().everyHours(1).create();
+  properties().setProperty('LAST_RUN', String(Date.now()));
+  sendTelegram('✅ RoleRadar is connected. You will hear from me here if the job search runs late.');
 }
 
 function doGet() {
@@ -93,7 +103,23 @@ function checkIn(request) {
   const runs = SpreadsheetApp.getActive().getSheetByName('Runs');
   runs.appendRow([new Date(), request.checked, request.new, request.unreachable]);
   if (runs.getLastRow() > 1000) runs.deleteRows(2, 500);
+  const wasLate = properties().getProperty('WARNED_AT');
+  properties().setProperty('LAST_RUN', String(Date.now()));
+  properties().deleteProperty('WARNED_AT');
+  if (wasLate) sendTelegram('✅ The job search is running again.');
   return {};
+}
+
+/** Runs every hour by itself. */
+function checkLate() {
+  const now = Date.now();
+  const lastRun = Number(properties().getProperty('LAST_RUN'));
+  const warnedAt = Number(properties().getProperty('WARNED_AT') || 0);
+  if (now - lastRun < LATE_AFTER_HOURS * HOUR || now - warnedAt < REMIND_EVERY_HOURS * HOUR) return;
+  const hours = Math.floor((now - lastRun) / HOUR);
+  sendTelegram(`⚠️ The job search has not finished a run for ${hours} hours. GitHub may be delayed, or the run is failing. ` +
+    'Open the Actions tab of your repository to check, or press "Run workflow" there.');
+  properties().setProperty('WARNED_AT', String(now));
 }
 
 // ---- helpers ----
