@@ -2,6 +2,10 @@
 
 Major design choices, newest first, with what was rejected and why.
 
+## 2026-12-23: Record first, alert second
+**Chosen:** a job is written to the sheet, sent to Telegram, and only then marked as alerted.
+**Why:** if Telegram fails, the job stays unmarked and the next run sends it. In the worst case an alert arrives twice; it never goes missing.
+
 ## 2026-12-23: Topic + role instead of AI title matching
 **Chosen:** accept unlisted titles that contain a topic and a role, if the ad also names enough matching skills.
 **Why:** it catches titles such as "Decisioning Analyst" and "Associate - Data & AI", and you can see and edit why.
