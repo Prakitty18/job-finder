@@ -14,6 +14,29 @@ def fresh_gate(monkeypatch):
     monkeypatch.setattr(sources, "_workday_gate", sources.PoliteGate(seconds_between=0))
 
 
+WORKDAY_LIST = {"total": 1, "jobPostings": [
+    {"title": "Data Scientist", "externalPath": "/job/Pune/Data-Scientist_JR7", "locationsText": "2 Locations", "postedOn": "Posted 3 Days Ago"},
+    {"bulletFields": []}]}
+WORKDAY_JOB = {"jobPostingInfo": {"jobDescription": "<p>SQL</p>", "location": "Pune", "additionalLocations": ["Delhi"],
+                                  "country": {"descriptor": "India"}, "startDate": "2026-12-20"}}
+
+
+def test_workday_is_read(monkeypatch):
+    asked = []
+
+    def fake(url, payload=None, **_):
+        asked.append(url)
+        return WORKDAY_LIST if payload else WORKDAY_JOB
+    monkeypatch.setattr(sources, "fetch_json", fake)
+    (found,) = sources.list_jobs("Acme", "workday", "acme.wd5/Careers")
+    assert (found.id, found.url) == ("JR7", "https://acme.wd5.myworkdayjobs.com/Careers/job/Pune/Data-Scientist_JR7")
+    assert 2 < (datetime.now(timezone.utc) - found.posted_at).total_seconds() / 86400 < 4
+    sources.load_description(found)
+    assert asked[-1] == "https://acme.wd5.myworkdayjobs.com/wday/cxs/acme/Careers/job/Pune/Data-Scientist_JR7"
+    assert found.location == "Pune, Delhi, India" and found.description == "SQL"
+    assert found.posted_at == datetime(2026, 12, 20, tzinfo=timezone.utc)
+
+
 @pytest.mark.parametrize("ages, pages", [
     (lambda n: n // 20, 5),  # pages of 0, 1, 2, 3 and 4 day old jobs: the last one ends it
     (lambda n: 0, 10),  # a very busy employer: stop at the limit

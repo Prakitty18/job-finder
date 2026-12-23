@@ -220,12 +220,23 @@ def workday(company: str, board: str) -> List[Job]:
     return list(jobs.values())
 
 
+def workday_detail(job: Job) -> str:
+    site, api = _workday_site(job.board)
+    info = _workday_gate.fetch_json(job.board, api + job.url[len(site):])["jobPostingInfo"]
+    country = (info.get("country") or {}).get("descriptor")
+    job.location = _join(info.get("location"), *(info.get("additionalLocations") or []), country) or job.location
+    job.posted_at = _iso(info.get("startDate")) or job.posted_at
+    job.remote = job.remote or "remote" in (info.get("remoteType") or "").lower()
+    return html_to_text(info.get("jobDescription") or "")
+
+
 LISTERS: Dict[str, Callable[[str, str], List[Job]]] = {
     "greenhouse": greenhouse, "lever": lever, "ashby": ashby, "smartrecruiters": smartrecruiters,
     "workday": workday,
 }
 _DETAILS: Dict[str, Callable[[Job], str]] = {
     "greenhouse": greenhouse_detail, "smartrecruiters": smartrecruiters_detail,
+    "workday": workday_detail,
 }
 
 
