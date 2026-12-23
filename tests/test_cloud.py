@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from jobfinder import discover, sources
+from jobfinder import cli, discover, sources
 from jobfinder.models import Job, Match, Score
 from jobfinder.net import FetchError
 from jobfinder.store import LocalStore, to_row
@@ -125,6 +125,31 @@ def test_requests_to_workday_are_spread_out(monkeypatch):
     for _ in range(6):
         gate.fetch_json("a.wd5/x", "https://a")
     assert sources.time.monotonic() - start >= 0.09
+
+
+def test_job_is_listed_unchecked_after_a_day_of_refusals(tmp_path, monkeypatch):
+    from jobfinder.ads import AdCache
+    from jobfinder.config import Preferences, Profile
+    from jobfinder.matching import Matcher
+    from jobfinder.scoring import Scorer
+
+    def refuse(_):
+        raise FetchError("HTTP 429")
+    monkeypatch.setattr(cli, "load_description", refuse)
+    prefs = Preferences(titles_include=["data scientist"], locations=["worldwide"])
+    matchers = [Matcher(Profile("data", tmp_path, prefs), Scorer("Python", prefs))]
+
+    def search(when):
+        ads = AdCache(tmp_path / "ads.db", when)
+        try:
+            return cli.shortlist([job(description="")], matchers, when, ads)
+        finally:
+            ads.close()
+    for hours in (0, 3, 23):
+        matches, dropped = search(NOW + timedelta(hours=hours))
+        assert not matches and dropped["could not be opened (will retry)"] == 1
+    (match,), _ = search(NOW + timedelta(hours=24))
+    assert match.score.reason.startswith("Unchecked")
 
 
 def test_too_many_requests_waits_as_asked(monkeypatch):

@@ -16,6 +16,7 @@ class Job:
     remote: bool = False
     description: str = ""
     min_years: Optional[int] = None
+    ad_read: bool = True  # False when the site would not show the full ad
 
     @property
     def key(self) -> str:

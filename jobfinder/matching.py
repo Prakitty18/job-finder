@@ -44,6 +44,8 @@ class Matcher:
             if not self._exceptional(job, score):
                 return "asks for more experience"
             score.reason = f"Stretch: {score.reason}"
+        if not job.ad_read:
+            score.reason = "Unchecked: the ad could not be opened, so read its requirements yourself."
         return score
 
     def _exceptional(self, job: Job, score: Score) -> bool:

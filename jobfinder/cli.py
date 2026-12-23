@@ -66,7 +66,11 @@ def shortlist(
     with ThreadPoolExecutor(ADS_AT_ONCE) as pool:
         described = list(pool.map(describe, unread))
     ads.save(job for job, ok in zip(unread, described) if ok)
-    waiting = {job.key for job, ok in zip(unread, described) if not ok}
+    refused = [job for job, ok in zip(unread, described) if not ok]
+    given_up = ads.given_up(refused)
+    for job in given_up:
+        job.ad_read = False
+    waiting = {job.key for job in refused} - {job.key for job in given_up}
     dropped["could not be opened (will retry)"] = len(waiting)
     ready = [job for job in kept if job.key not in waiting]
     for job in ready:
