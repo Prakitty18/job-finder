@@ -3,6 +3,8 @@
 Each platform has `list_jobs` (every open job) and, where the list leaves the description
 out, a detail call that is made only for jobs that already passed the cheap filters.
 """
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional
@@ -127,6 +129,40 @@ def smartrecruiters_detail(job: Job) -> str:
     return "\n\n".join(
         html_to_text((sections.get(name) or {}).get("text") or "") for name in order
     ).strip()
+
+
+class PoliteGate:
+    """Keeps requests to Workday slow, and stops when it objects.
+
+    Workday's sites sit behind a bot check. When it steps in, asking again or pretending to
+    be a browser would be wrong. Sites in the same server group ("wd5") object together, so
+    the whole group is left alone for the rest of the run.
+    """
+
+    def __init__(self, seconds_between: float = 0.4) -> None:
+        self._seconds = seconds_between
+        self._lock, self._next, self._closed = threading.Lock(), 0.0, set()
+
+    def _wait_for_turn(self, group: str) -> None:
+        with self._lock:
+            start = max(time.monotonic(), self._next)
+            self._next = start + self._seconds
+        time.sleep(max(0.0, start - time.monotonic()))
+        if group in self._closed:
+            raise FetchError("the site asked automated visitors to stop; left alone until the next run")
+
+    def fetch_json(self, board: str, url: str, payload: Optional[Any] = None) -> Any:
+        group = board.split("/")[0].split(".")[-1]
+        self._wait_for_turn(group)
+        try:
+            return fetch_json(url, payload=payload, retries=0)
+        except FetchError as error:
+            if error.status in (403, 429):
+                self._closed.add(group)
+            raise
+
+
+_workday_gate = PoliteGate()
 
 
 LISTERS: Dict[str, Callable[[str, str], List[Job]]] = {

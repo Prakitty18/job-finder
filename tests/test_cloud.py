@@ -2,7 +2,38 @@
 
 import pytest
 
+from jobfinder import sources
 from jobfinder.net import FetchError
+
+
+@pytest.fixture(autouse=True)
+def fresh_gate(monkeypatch):
+    monkeypatch.setattr(sources, "_workday_gate", sources.PoliteGate(seconds_between=0))
+
+
+def test_workday_is_left_alone_when_it_objects(monkeypatch):
+    asked = []
+
+    def refuse(url, **options):
+        asked.append(url)
+        assert options["retries"] == 0
+        error = FetchError("HTTP 429")
+        error.status = 429
+        raise error
+    monkeypatch.setattr(sources, "fetch_json", refuse)
+    gate = sources.PoliteGate(seconds_between=0)
+    for board in ("a.wd5/x", "a.wd5/x", "b.wd5/y", "c.wd12/z", "c.wd12/z"):
+        with pytest.raises(FetchError):
+            gate.fetch_json(board, board)
+    assert asked == ["a.wd5/x", "c.wd12/z"]  # one try for each server group, then none
+
+
+def test_requests_to_workday_are_spread_out(monkeypatch):
+    monkeypatch.setattr(sources, "fetch_json", lambda url, **_: {})
+    gate, start = sources.PoliteGate(seconds_between=0.02), sources.time.monotonic()
+    for _ in range(6):
+        gate.fetch_json("a.wd5/x", "https://a")
+    assert sources.time.monotonic() - start >= 0.09
 
 
 def test_too_many_requests_waits_as_asked(monkeypatch):
