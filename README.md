@@ -37,3 +37,27 @@ Finds new jobs on companies' own career sites, scores them against your resume, 
 | `.github/workflows/find-jobs.yml` | The schedule |
 
 Reasons behind these choices are in [Decisions.md](Decisions.md).
+
+## Run it on your computer
+
+Needs Python 3.9 or later. In PowerShell, from this folder:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements.txt
+Copy-Item config.example.yaml config.yaml
+```
+
+Put your resumes at `resumes/data.pdf` and `resumes/business.pdf`, then:
+
+```powershell
+.\.venv\Scripts\python -m jobfinder run                      # every match
+.\.venv\Scripts\python -m jobfinder run --only-new           # only jobs not listed before
+.\.venv\Scripts\python -m jobfinder run --profile business   # one profile
+.\.venv\Scripts\python -m jobfinder run --days 3             # posted in the last 3 days
+.\.venv\Scripts\python -m jobfinder discover https://company.com   # find a company's job board
+```
+
+Each run writes a page in `reports/` and updates `data/listings.csv`, which opens in Excel. Close the file in Excel before a run. Your edits to it are overwritten, so track applications in the Google Sheet.
+
+On a Mac or Linux, use `.venv/bin/python`. On a Mac, `daily --at 09:00` runs it every morning.
