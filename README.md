@@ -61,3 +61,13 @@ Put your resumes at `resumes/data.pdf` and `resumes/business.pdf`, then:
 Each run writes a page in `reports/` and updates `data/listings.csv`, which opens in Excel. Close the file in Excel before a run. Your edits to it are overwritten, so track applications in the Google Sheet.
 
 On a Mac or Linux, use `.venv/bin/python`. On a Mac, `daily --at 09:00` runs it every morning.
+
+## Run it in the cloud
+
+Do these once. Keep the tokens to yourself: anyone who has them can write to your sheet or chat.
+
+### 1. Telegram bot
+
+1. In Telegram, message **@BotFather**, send `/newbot` and follow the steps. Keep the **token** it gives you.
+2. Open your new bot and send it any message. A bot cannot write to you first.
+3. Message **@userinfobot** to get your numeric **chat id**.
