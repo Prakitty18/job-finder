@@ -40,8 +40,7 @@ class Company:
 
 @dataclass
 class Config:
-    resume: Path
-    preferences: Preferences
+    profiles: List[Profile]
     companies: List[Company]
 
 
@@ -57,6 +56,18 @@ def _build(cls: Any, data: Any, where: str) -> Any:
         raise ConfigError(f"'{where}' is incomplete: {error}") from error
 
 
+def _build_profile(name: str, settings: Any, folder: Path) -> Profile:
+    if not isinstance(settings, dict):
+        raise ConfigError(f"'{name}' should be a group of settings")
+    merged = dict(settings)
+    resume = merged.pop("resume", None)
+    if not resume:
+        raise ConfigError(f"'resume' is missing from '{name}'")
+    if not merged.get("titles_include"):
+        raise ConfigError(f"'titles_include' is missing from '{name}'")
+    return Profile(name, (folder / Path(str(resume)).expanduser()).resolve(), _build(Preferences, merged, name))
+
+
 def load(path: Path) -> Config:
     if not path.exists():
         raise ConfigError(f"{path} not found. Copy config.example.yaml to {path.name} and edit it.")
@@ -64,12 +75,19 @@ def load(path: Path) -> Config:
         raw: Dict[str, Any] = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     except yaml.YAMLError as error:
         raise ConfigError(f"{path.name} is not valid YAML: {error}") from error
-    for name in ("resume", "preferences", "companies"):
-        if not raw.get(name):
-            raise ConfigError(f"'{name}' is missing from {path.name}")
+    if not raw.get("profiles"):  # the original format: one resume and one set of preferences
+        for name in ("resume", "preferences"):
+            if not raw.get(name):
+                raise ConfigError(f"'profiles' (or '{name}') is missing from {path.name}")
+        if not isinstance(raw["preferences"], dict):
+            raise ConfigError("'preferences' should be a group of settings")
+        raw["profiles"] = {"preferences": {"resume": raw["resume"], **raw["preferences"]}}
+    if not raw.get("companies"):
+        raise ConfigError(f"'companies' is missing from {path.name}")
+    if not isinstance(raw["profiles"], dict):
+        raise ConfigError("'profiles' should be a group of named profiles")
     config = Config(
-        resume=(path.parent / Path(str(raw["resume"])).expanduser()).resolve(),
-        preferences=_build(Preferences, raw["preferences"], "preferences"),
+        profiles=[_build_profile(str(n), s, path.parent) for n, s in raw["profiles"].items()],
         companies=[_build(Company, item, "companies") for item in raw["companies"]],
     )
     for company in config.companies:

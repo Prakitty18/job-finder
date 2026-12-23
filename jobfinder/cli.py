@@ -12,7 +12,8 @@ from typing import Dict, List, Optional, Tuple
 from . import schedule
 from .config import Config, ConfigError, load
 from .discover import discover
-from .filters import reject_reason, required_years
+from .filters import required_years
+from .matching import Matcher, first_reason, judge_all
 from .models import Job, Match
 from .net import FetchError
 from .report import render_html, render_text
@@ -21,6 +22,7 @@ from .schedule import ScheduleError
 from .scoring import Scorer
 from .sources import list_jobs, load_description
 from .store import Store
+
 
 
 def fetch_all(config: Config) -> Tuple[List[Job], Dict[str, str]]:
@@ -36,35 +38,34 @@ def fetch_all(config: Config) -> Tuple[List[Job], Dict[str, str]]:
     return jobs, failures
 
 
-def shortlist(jobs: List[Job], config: Config, now: datetime) -> Tuple[List[Job], Counter]:
-    prefs = config.preferences
+def shortlist(jobs: List[Job], matchers: List[Matcher], now: datetime) -> Tuple[List[Match], Counter]:
+    """Drop what no profile wants, read the full ad of the rest, then judge those."""
     dropped: Counter = Counter()
     kept = []
     for job in {j.key: j for j in jobs}.values():
-        reason = reject_reason(job, prefs, now)
-        if reason:
-            dropped[reason] += 1
-        else:
+        reasons = [m.might_fit(job, now) for m in matchers]
+        if None in reasons:
             kept.append(job)
+        else:
+            dropped[first_reason(reasons)] += 1
 
     def describe(job: Job) -> bool:
         try:
             load_description(job)
         except FetchError:
             return False
-        job.min_years = required_years(job.description, job.title)
         return True
 
+    unread = [job for job in kept if not job.description]
     with ThreadPoolExecutor(8) as pool:
-        described = list(pool.map(describe, kept))
-    dropped["description unavailable"] = described.count(False)
-    result = []
-    for job, ok in zip(kept, described):
-        if ok and job.min_years is not None and job.min_years > prefs.max_years_required:
-            dropped["asks for more experience"] += 1
-        elif ok:
-            result.append(job)
-    return result, +dropped
+        described = list(pool.map(describe, unread))
+    waiting = {job.key for job, ok in zip(unread, described) if not ok}
+    dropped["could not be opened (will retry)"] = len(waiting)
+    ready = [job for job in kept if job.key not in waiting]
+    for job in ready:
+        job.min_years = required_years(job.description, job.title)
+    matches, more_dropped = judge_all(ready, matchers, now)
+    return matches, +(dropped + more_dropped)
 
 
 def fetch_when_online(config: Config, attempts: int = 6, pause: int = 60) -> Tuple[List[Job], Dict[str, str]]:
@@ -78,12 +79,24 @@ def fetch_when_online(config: Config, attempts: int = 6, pause: int = 60) -> Tup
     return jobs, failures
 
 
+def build_matchers(config: Config) -> List[Matcher]:
+    return [Matcher(p, Scorer(read_resume(p.resume), p.preferences)) for p in config.profiles]
+
+
+def write_report(folder: Path, page: str, now: datetime) -> Path:
+    folder.mkdir(exist_ok=True)
+    path = folder / f"jobs-{now.astimezone():%Y-%m-%d-%H%M%S}.html"
+    path.write_text(page, encoding="utf-8")
+    return path
+
+
 def run(args: argparse.Namespace) -> int:
     config_path = Path(args.config).resolve()
     config = load(config_path)
     if args.days is not None:
-        config.preferences = replace(config.preferences, max_age_days=args.days)
-    scorer = Scorer(read_resume(config.resume), config.preferences)
+        for profile in config.profiles:
+            profile.preferences = replace(profile.preferences, max_age_days=args.days)
+    matchers = build_matchers(config)
     now = datetime.now(timezone.utc)
     only_new = args.only_new or args.daily
 
@@ -94,26 +107,23 @@ def run(args: argparse.Namespace) -> int:
     if not jobs:
         print("No jobs could be read. Check your internet connection and config.yaml.")
         return 1
-    candidates, dropped = shortlist(jobs, config, now)
-    print(f"Read {len(jobs):,} open jobs; {len(candidates)} fit your basic criteria.")
-    print("  left out: " + ", ".join(f"{count:,} {reason}" for reason, count in dropped.most_common()))
+    found, dropped = shortlist(jobs, matchers, now)
 
     store = Store(config_path.parent / "data" / "jobs.db")
     try:
-        matches = [Match(job, scorer.score(job), not store.was_shown(job)) for job in candidates]
+        matches = [m._replace(is_new=not store.was_shown(m.job)) for m in found]
         if only_new:
             matches = [m for m in matches if m.is_new]
         matches.sort(key=lambda m: (-m.score.score, -m.job.posted_at.timestamp(), m.job.key))
+        print(f"Read {len(jobs):,} open jobs; {len(matches)} {'new ones ' if only_new else ''}fit your criteria.")
+        if dropped:
+            print("  left out: " + ", ".join(f"{count:,} {reason}" for reason, count in dropped.most_common()))
         if only_new and not matches:
             print("No new jobs since the last run.")
             return 0
-        folder = config_path.parent / "reports"
-        folder.mkdir(exist_ok=True)
-        path = folder / f"jobs-{now.astimezone():%Y-%m-%d-%H%M%S}.html"
-        path.write_text(render_html(
-            matches, failures, len(jobs), len(config.companies) - len(failures),
-            config.preferences.max_age_days, now,
-        ), encoding="utf-8")
+        days = max(m.prefs.max_age_days for m in matchers)
+        page = render_html(matches, failures, len(jobs), len(config.companies) - len(failures), days, now)
+        path = write_report(config_path.parent / "reports", page, now)
         store.mark_shown([m.job for m in matches], now)
     finally:
         store.close()
@@ -130,7 +140,7 @@ def set_schedule(args: argparse.Namespace) -> int:
         print("Daily run turned off." if schedule.turn_off() else "The daily run was already off.")
         return 0
     config_path = Path(args.config).resolve()
-    read_resume(load(config_path).resume)  # fail now rather than silently every morning
+    build_matchers(load(config_path))  # fail now rather than silently every morning
     schedule.turn_on(args.at, config_path)
     print(f"Daily run set for {args.at}. New jobs will open in your browser; quiet days open nothing.")
     print("Turn it off with: python -m jobfinder daily --off")
