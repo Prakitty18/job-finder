@@ -6,6 +6,7 @@ import pytest
 from jobfinder import cli, discover, sources
 from jobfinder.models import Job, Match, Score
 from jobfinder.net import FetchError
+from jobfinder.notify import MAX_JOBS, build_messages
 from jobfinder.store import LocalStore, to_row
 
 NOW = datetime(2026, 12, 23, tzinfo=timezone.utc)
@@ -59,6 +60,15 @@ def test_local_sheet_is_readable_and_safe(tmp_path):
     memory.close()
     lines = memory.sheet.read_text(encoding="utf-8-sig").splitlines()
     assert len(lines) == 2 and "'=HYPERLINK" in lines[1]
+
+
+def test_messages_fit_telegram_and_escape_html():
+    rows = [{**row(), "title": "<b>" + "x" * 140, "location": "y" * 150, "link": "https://e.com/?a=1&b=" + "z" * 200,
+             "score": n} for n in range(40)]
+    messages = build_messages(rows, "https://sheet")
+    assert len(messages) > 1 and all(len(m) <= 4096 for m in messages)
+    text = "".join(messages)
+    assert "40 new jobs" in text and f"{40 - MAX_JOBS} more" in text and "&lt;b&gt;" in text and "https://sheet" in text
 
 
 WORKDAY_LIST = {"total": 1, "jobPostings": [
