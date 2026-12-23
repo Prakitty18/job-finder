@@ -161,6 +161,7 @@ def run(args: argparse.Namespace) -> int:
             path = write_report(config_path.parent / "reports", page, now)
         store.add([to_row(m, now) for m in matches if m.is_new])
         sent = send_alerts(store, telegram, now) if telegram else 0
+        store.check_in({"checked": total, "new": len(matches), "unreachable": ", ".join(failures)})
     finally:
         store.close()
         ads.close()

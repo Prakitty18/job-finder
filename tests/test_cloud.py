@@ -211,7 +211,7 @@ class FakeCloud:
     """Stands in for the Google Sheet and Telegram."""
 
     def __init__(self):
-        self.rows, self.messages, self.telegram_down = [], [], False
+        self.rows, self.messages, self.check_ins, self.telegram_down = [], [], [], False
 
     def answer(self, url, payload=None, **_):
         if "telegram" in url:
@@ -232,6 +232,8 @@ class FakeCloud:
             for r in self.rows:
                 if r["id"] in payload["ids"]:
                     r["alerted_at"] = payload["at"]
+        elif action == "check_in":
+            self.check_ins.append(payload)
         return {"ok": True}
 
 
@@ -255,7 +257,7 @@ def cloud(tmp_path, monkeypatch):
 
 def test_cloud_run_lists_and_alerts_each_job_once(cloud, capsys):
     assert cli.main(cloud.command) == 0 and cli.main(cloud.command) == 0
-    assert len(cloud.rows) == 1 and len(cloud.messages) == 1
+    assert len(cloud.rows) == 1 and len(cloud.messages) == 1 and len(cloud.check_ins) == 2
     assert "Data Scientist" in cloud.messages[0]
     assert "Data Scientist" not in capsys.readouterr().out  # cloud logs can be public
 
@@ -263,7 +265,7 @@ def test_cloud_run_lists_and_alerts_each_job_once(cloud, capsys):
 def test_failed_alert_is_sent_by_the_next_run(cloud):
     cloud.telegram_down = True
     assert cli.main(cloud.command) == 2
-    assert len(cloud.rows) == 1  # listed, not alerted
+    assert len(cloud.rows) == 1 and not cloud.check_ins  # listed, not alerted, and the watchdog is not reassured
     cloud.telegram_down = False
     assert cli.main(cloud.command) == 0
     assert len(cloud.rows) == 1 and len(cloud.messages) == 1

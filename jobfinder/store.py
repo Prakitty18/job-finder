@@ -119,6 +119,9 @@ class LocalStore:
         with self._db:
             self._db.executemany("UPDATE listings SET alerted_at = ? WHERE id = ?", [(now.isoformat(), i) for i in ids])
 
+    def check_in(self, summary: Dict[str, Any]) -> None:
+        pass  # nothing watches runs on your own computer
+
 
 def _plain_text(value: Any) -> Any:
     """Stop Excel from running text that looks like a formula; ads are written by strangers."""
@@ -159,6 +162,9 @@ class SheetStore:
 
     def mark_alerted(self, ids: List[str], now: datetime) -> None:
         self._call("mark_alerted", ids=ids, at=now.isoformat(timespec="seconds"))
+
+    def check_in(self, summary: Dict[str, Any]) -> None:
+        self._call("check_in", **summary)
 
 
 def open_store(folder: Path):
