@@ -21,7 +21,7 @@ from .resume import ResumeError, read_resume
 from .schedule import ScheduleError
 from .scoring import Scorer
 from .sources import list_jobs, load_description
-from .store import Store
+from .store import LocalStore, to_row
 
 # The requests go to many different sites, so this stays gentle on each one.
 COMPANIES_AT_ONCE = 20
@@ -105,37 +105,43 @@ def run(args: argparse.Namespace) -> int:
     matchers = build_matchers(config, args.profile)
     now = datetime.now(timezone.utc)
     only_new = args.only_new or args.daily
-
-    print(f"{now.astimezone():%d %b %Y, %H:%M}. Checking {len(config.companies)} companies...")
-    jobs, failures = fetch_when_online(config) if args.daily else fetch_all(config)
-    for name, reason in failures.items():
-        print(f"  could not read {name}: {reason}")
-    if not jobs:
-        print("No jobs could be read. Check your internet connection and config.yaml.")
-        return 1
-    found, dropped = shortlist(jobs, matchers, now)
-
-    store = Store(config_path.parent / "data" / "jobs.db")
+    store = LocalStore(config_path.parent / "data" / "jobs.db")
     try:
-        found = [m._replace(is_new=not store.was_shown(m.job)) for m in found]
+        known = store.known()
+
+        print(f"{now.astimezone():%d %b %Y, %H:%M}. Checking {len(config.companies)} companies...")
+        jobs, failures = fetch_when_online(config) if args.daily else fetch_all(config)
+        for name, reason in failures.items():
+            print(f"  could not read {name}: {reason}")
+        if not jobs:
+            print("No jobs could be read. Check your internet connection and config.yaml.")
+            return 1
+        total = len(jobs)
+        if only_new:  # skip known jobs early, so their full ads are not read again
+            jobs = [job for job in jobs if not known.has(job)]
+        found, dropped = shortlist(jobs, matchers, now)
+        found = [m._replace(is_new=not known.has(m.job)) for m in found]
         if only_new:
             found = [m for m in found if m.is_new]
         home = [place for m in matchers for place in m.prefs.home_locations]
         # New and already listed ads are merged apart, so a new city is never hidden by an old one.
         matches = [m for state in (True, False) for m in merge_same_ad([f for f in found if f.is_new is state], home)]
         matches.sort(key=lambda m: (-m.score.score, -m.job.posted_at.timestamp(), m.job.key))
-        print(f"Read {len(jobs):,} open jobs; {len(matches)} {'new ones ' if only_new else ''}fit your criteria.")
+        print(f"Read {total:,} open jobs; {len(matches)} {'new ones ' if only_new else ''}fit your criteria.")
         if dropped:
             print("  left out: " + ", ".join(f"{count:,} {reason}" for reason, count in dropped.most_common()))
-        if only_new and not matches:
-            print("No new jobs since the last run.")
-            return 0
-        days = max(m.prefs.max_age_days for m in matchers)
-        page = render_html(matches, failures, len(jobs), len(config.companies) - len(failures), days, now)
-        path = write_report(config_path.parent / "reports", page, now)
-        store.mark_shown([job for m in matches for job in m.jobs], now)
+
+        path = None
+        if matches or not only_new:
+            days = max(m.prefs.max_age_days for m in matchers)
+            page = render_html(matches, failures, total, len(config.companies) - len(failures), days, now)
+            path = write_report(config_path.parent / "reports", page, now)
+        store.add([to_row(m, now) for m in matches if m.is_new])
     finally:
         store.close()
+    if only_new and not matches:
+        print("No new jobs since the last run.")
+        return 0
     print()
     print(render_text(matches, now, args.top) if matches else "No matching jobs this time.")
     print(f"\nFull list ({len(matches)} jobs): {path}")

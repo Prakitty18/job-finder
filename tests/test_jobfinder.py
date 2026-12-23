@@ -11,7 +11,7 @@ from jobfinder.report import render_html
 from jobfinder.resume import ResumeError, read_resume
 from jobfinder.schedule import ScheduleError
 from jobfinder.scoring import Scorer, skills_in
-from jobfinder.store import Store
+from jobfinder.store import LocalStore, to_row
 from jobfinder.text import first_phrase, html_to_text
 
 NOW = datetime(2026, 12, 23, tzinfo=timezone.utc)
@@ -210,10 +210,11 @@ def test_discover_follows_careers_link(monkeypatch):
 
 
 def test_new_badge_appears_once(tmp_path):
-    store = Store(tmp_path / "jobs.db")
-    assert not store.was_shown(job())
-    store.mark_shown([job()], NOW)
-    assert store.was_shown(job()) and not store.was_shown(job(id="2"))
+    store = LocalStore(tmp_path / "jobs.db")
+    assert not store.known().has(job())
+    store.add([to_row(Match(job(), Score(50, "x"), True), NOW)])
+    assert store.known().has(job()) and not store.known().has(job(id="2"))
+    store.close()
 
 
 def test_config_errors_are_readable(tmp_path):

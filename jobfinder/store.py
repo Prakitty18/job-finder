@@ -1,30 +1,72 @@
-"""Remembers which jobs you have been shown, so later runs can point out the new ones."""
+"""The memory of every job you have been given, so nothing is listed twice."""
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Iterable
+from typing import Any, Dict, List, NamedTuple
+from urllib.parse import quote
 
-from .models import Job
+from .models import Job, Match
+
+COLUMNS = ("first_seen", "score", "fits", "title", "company", "location", "posted", "link",
+           "why", "have", "gaps", "alerted_at", "id")
 
 
-class Store:
+class Known(NamedTuple):
+    """Every id already listed, with the time it was first seen."""
+    seen: Dict[str, datetime]
+
+    def has(self, job: Job) -> bool:
+        return id_mark(job) in self.seen
+
+
+def id_mark(job: Job) -> str:
+    return quote(job.key, safe=":/")
+
+
+def to_row(match: Match, now: datetime) -> Dict[str, Any]:
+    job, score = match.job, match.score
+    marks = [id_mark(j) for j in match.jobs]
+    return {
+        "first_seen": now.isoformat(timespec="seconds"), "score": score.score,
+        "fits": ", ".join(match.profiles), "title": job.title, "company": job.company,
+        "location": match.places, "posted": f"{job.posted_at:%Y-%m-%d}" if job.posted_at else "",
+        "link": job.url, "why": score.reason, "have": ", ".join(score.matches),
+        "gaps": ", ".join(score.gaps), "alerted_at": "", "id": " ".join(dict.fromkeys(marks)),
+    }
+
+
+def _known(rows: List[Any]) -> Known:
+    seen: Dict[str, datetime] = {}
+    for marks, first_seen in rows:
+        when = datetime.fromisoformat(str(first_seen).replace("Z", "+00:00"))
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        for mark in str(marks).split():
+            seen[mark] = max(when, seen.get(mark, when))
+    return Known(seen)
+
+
+class LocalStore:
+    """A database file."""
+
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(str(path))
-        self._db.execute(
-            "CREATE TABLE IF NOT EXISTS shown "
-            "(key TEXT PRIMARY KEY, company TEXT, title TEXT, url TEXT, first_shown TEXT)"
-        )
+        self._db.execute(f"CREATE TABLE IF NOT EXISTS listings ({', '.join(COLUMNS[:-1])}, id TEXT PRIMARY KEY)")
 
     def close(self) -> None:
         self._db.close()
 
-    def was_shown(self, job: Job) -> bool:
-        return self._db.execute("SELECT 1 FROM shown WHERE key = ?", (job.key,)).fetchone() is not None
+    def known(self) -> Known:
+        rows = self._db.execute("SELECT id, first_seen FROM listings").fetchall()
+        if self._db.execute("SELECT 1 FROM sqlite_master WHERE name = 'shown'").fetchone():
+            # Written by the first version of this project.
+            rows += [(quote(key, safe=":/"), when) for key, when in self._db.execute("SELECT key, first_shown FROM shown")]
+        return _known(rows)
 
-    def mark_shown(self, jobs: Iterable[Job], now: datetime) -> None:
+    def add(self, rows: List[Dict[str, Any]]) -> None:
         with self._db:
             self._db.executemany(
-                "INSERT OR IGNORE INTO shown VALUES (?, ?, ?, ?, ?)",
-                [(j.key, j.company, j.title, j.url, now.isoformat()) for j in jobs],
+                f"INSERT OR IGNORE INTO listings VALUES ({', '.join('?' * len(COLUMNS))})",
+                [tuple(row[c] for c in COLUMNS) for row in rows],
             )

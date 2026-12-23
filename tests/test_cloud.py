@@ -4,7 +4,9 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from jobfinder import discover, sources
+from jobfinder.models import Job
 from jobfinder.net import FetchError
+from jobfinder.store import LocalStore
 
 NOW = datetime(2026, 12, 23, tzinfo=timezone.utc)
 
@@ -12,6 +14,26 @@ NOW = datetime(2026, 12, 23, tzinfo=timezone.utc)
 @pytest.fixture(autouse=True)
 def fresh_gate(monkeypatch):
     monkeypatch.setattr(sources, "_workday_gate", sources.PoliteGate(seconds_between=0))
+
+
+def job(**changes):
+    values = dict(company="Acme", platform="lever", board="acme", id="1", title="Data Scientist",
+                  url="https://example.com/1", location="Pune, India", posted_at=NOW - timedelta(days=1),
+                  description="Python and SQL")
+    values.update(changes)
+    return Job(**values)
+
+
+def test_history_from_the_first_version_is_kept(tmp_path):
+    import sqlite3
+    old = sqlite3.connect(str(tmp_path / "jobs.db"))
+    old.execute("CREATE TABLE shown (key TEXT PRIMARY KEY, company TEXT, title TEXT, url TEXT, first_shown TEXT)")
+    old.execute("INSERT INTO shown VALUES (?, '', '', '', ?)", (job().key, NOW.isoformat()))
+    old.commit()
+    old.close()
+    memory = LocalStore(tmp_path / "jobs.db")
+    assert memory.known().has(job())
+    memory.close()
 
 
 WORKDAY_LIST = {"total": 1, "jobPostings": [
