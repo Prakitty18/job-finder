@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from jobfinder import cli, discover, sources
+from jobfinder import cli, discover, notify, sources, store
 from jobfinder.models import Job, Match, Score
 from jobfinder.net import FetchError
 from jobfinder.notify import MAX_JOBS, build_messages
@@ -137,6 +137,23 @@ def test_requests_to_workday_are_spread_out(monkeypatch):
     assert sources.time.monotonic() - start >= 0.09
 
 
+def test_each_ad_is_read_only_once(cloud, monkeypatch):
+    reads, broken = [], [True]
+
+    def read(ad):
+        reads.append(ad.id)
+        if broken[0]:
+            raise FetchError("HTTP 429")
+        ad.description = "Python. 9+ years of experience."
+    cloud.jobs = [job(description="", posted_at=datetime.now(timezone.utc))]
+    monkeypatch.setattr(cli, "list_jobs", lambda *_: [Job(**vars(j)) for j in cloud.jobs])
+    monkeypatch.setattr(cli, "load_description", read)
+    assert cli.main(cloud.command) == 0  # could not be opened: tried again next time
+    broken[0] = False
+    assert cli.main(cloud.command) == 0 and cli.main(cloud.command) == 0
+    assert len(reads) == 2 and not cloud.rows  # turned down from memory in the third run
+
+
 def test_job_is_listed_unchecked_after_a_day_of_refusals(tmp_path, monkeypatch):
     from jobfinder.ads import AdCache
     from jobfinder.config import Preferences, Profile
@@ -188,3 +205,77 @@ def test_workday_dates(text, days):
 def test_workday_links_are_recognised():
     page = '<a href="https://acme.wd5.myworkdayjobs.com/en-US/Careers/job/1">x</a> https://b.wd1.myworkdayjobs.com/wday/cxs'
     assert discover.boards_in(page) == [("workday", "acme.wd5/Careers")]
+
+
+class FakeCloud:
+    """Stands in for the Google Sheet and Telegram."""
+
+    def __init__(self):
+        self.rows, self.messages, self.telegram_down = [], [], False
+
+    def answer(self, url, payload=None, **_):
+        if "telegram" in url:
+            if self.telegram_down:
+                raise FetchError("HTTP 500")
+            self.messages.append(payload["text"])
+            return {"ok": True}
+        if payload["secret"] != "s3cret":
+            return {"ok": False, "error": "wrong secret"}
+        action = payload["action"]
+        if action == "known":
+            return {"ok": True, "link": "https://sheet", "rows": [[r["id"], r["first_seen"]] for r in self.rows]}
+        if action == "add":
+            self.rows += [dict(r) for r in payload["rows"]]
+        elif action == "pending":
+            return {"ok": True, "rows": [r for r in self.rows if not r["alerted_at"]]}
+        elif action == "mark_alerted":
+            for r in self.rows:
+                if r["id"] in payload["ids"]:
+                    r["alerted_at"] = payload["at"]
+        return {"ok": True}
+
+
+@pytest.fixture
+def cloud(tmp_path, monkeypatch):
+    (tmp_path / "data.txt").write_text("Python SQL machine learning " * 20)
+    (tmp_path / "config.yaml").write_text(
+        "profiles: {data: {resume: data.pdf, titles_include: [data scientist], locations: [worldwide]}}\n"
+        "companies: [{name: Acme, platform: lever, id: acme}]")
+    fake = FakeCloud()
+    monkeypatch.setattr(store, "fetch_json", fake.answer)
+    monkeypatch.setattr(notify, "fetch_json", fake.answer)
+    for name, value in {"ROLE_RADAR_SHEET_URL": "https://script", "ROLE_RADAR_SHEET_SECRET": "s3cret",
+                        "TELEGRAM_BOT_TOKEN": "t", "TELEGRAM_CHAT_ID": "1"}.items():
+        monkeypatch.setenv(name, value)
+    fake.jobs = [job(posted_at=datetime.now(timezone.utc))]
+    monkeypatch.setattr(cli, "list_jobs", lambda *_: list(fake.jobs))
+    fake.command = ["run", "--cloud", "--config", str(tmp_path / "config.yaml")]
+    return fake
+
+
+def test_cloud_run_lists_and_alerts_each_job_once(cloud, capsys):
+    assert cli.main(cloud.command) == 0 and cli.main(cloud.command) == 0
+    assert len(cloud.rows) == 1 and len(cloud.messages) == 1
+    assert "Data Scientist" in cloud.messages[0]
+    assert "Data Scientist" not in capsys.readouterr().out  # cloud logs can be public
+
+
+def test_failed_alert_is_sent_by_the_next_run(cloud):
+    cloud.telegram_down = True
+    assert cli.main(cloud.command) == 2
+    assert len(cloud.rows) == 1  # listed, not alerted
+    cloud.telegram_down = False
+    assert cli.main(cloud.command) == 0
+    assert len(cloud.rows) == 1 and len(cloud.messages) == 1
+
+
+def test_nothing_is_sent_when_the_sheet_is_unreachable(cloud, monkeypatch, capsys):
+    monkeypatch.setenv("ROLE_RADAR_SHEET_SECRET", "wrong")
+    assert cli.main(cloud.command) == 2
+    assert not cloud.messages and "wrong secret" in capsys.readouterr().err
+
+
+def test_cloud_run_needs_its_settings(cloud, monkeypatch, capsys):
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN")
+    assert cli.main(cloud.command) == 2
+    assert "README" in capsys.readouterr().err

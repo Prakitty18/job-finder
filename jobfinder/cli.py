@@ -23,7 +23,7 @@ from .resume import ResumeError, read_resume
 from .schedule import ScheduleError
 from .scoring import Scorer
 from .sources import list_jobs, load_description
-from .store import LocalStore, StoreError, open_store, to_row
+from .store import LocalStore, SheetStore, StoreError, open_store, to_row
 
 # The requests go to many different sites, so this stays gentle on each one.
 COMPANIES_AT_ONCE = 20
@@ -124,10 +124,12 @@ def run(args: argparse.Namespace) -> int:
     matchers = build_matchers(config, args.profile)
     telegram = open_telegram()
     now = datetime.now(timezone.utc)
-    only_new = args.only_new or args.daily
+    only_new = args.only_new or args.daily or args.cloud
     store = open_store(config_path.parent / "data")
     ads = AdCache(config_path.parent / "data" / "ads.db", now)
     try:
+        if args.cloud and (telegram is None or not isinstance(store, SheetStore)):
+            raise ConfigError("--cloud needs the Google Sheet and Telegram settings; see README.md")
         known = store.known()
 
         print(f"{now.astimezone():%d %b %Y, %H:%M}. Checking {len(config.companies)} companies...")
@@ -153,7 +155,7 @@ def run(args: argparse.Namespace) -> int:
             print("  left out: " + ", ".join(f"{count:,} {reason}" for reason, count in dropped.most_common()))
 
         path = None
-        if matches or not only_new:
+        if matches and not args.cloud or not only_new:
             days = max(m.prefs.max_age_days for m in matchers)
             page = render_html(matches, failures, total, len(config.companies) - len(failures), days, now)
             path = write_report(config_path.parent / "reports", page, now)
@@ -164,6 +166,8 @@ def run(args: argparse.Namespace) -> int:
         ads.close()
     if sent:
         print(f"Sent {sent} jobs to Telegram.")
+    if args.cloud:  # cloud logs may be public, so they show counts only
+        return 0
     if only_new and not matches:
         print("No new jobs since the last run.")
         return 0
@@ -212,6 +216,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     runner.add_argument("--only-new", action="store_true", help="hide jobs shown in an earlier run")
     runner.add_argument("--top", type=int, default=15, help="how many to print here (default 15)")
     runner.add_argument("--profile", help="use only this profile")
+    runner.add_argument("--cloud", action="store_true", help="for GitHub Actions: update the sheet and Telegram only")
     runner.add_argument("--daily", action="store_true", help=argparse.SUPPRESS)  # used by the daily run
     runner.set_defaults(handler=run)
     daily = commands.add_parser("daily", help="run automatically every day (Mac only)")
