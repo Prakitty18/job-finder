@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from jobfinder.config import ConfigError, Profile, load
+from jobfinder.dealbreakers import find_dealbreaker
 from jobfinder.filters import reject_reason, title_match
 from jobfinder.matching import Matcher, judge_all, merge_same_ad
 from jobfinder.models import Job, Match, Score
@@ -59,6 +60,15 @@ def test_example_titles(example, title, wanted):
 def test_worldwide_accepts_any_place(example):
     for place in ("Berlin, Germany", "Remote, US", "", "3 Locations"):
         assert reject_reason(job(location=place), example["data"], NOW) is None
+
+
+@pytest.mark.parametrize("sentence, reason", [
+    ("This is an unpaid internship", "unpaid"),
+    ("Up to 10 days of unpaid leave", None),
+])
+def test_dealbreakers(example, sentence, reason):
+    ad = job(description=f"Python and SQL.\n{sentence}")
+    assert find_dealbreaker(ad, example["data"]) == reason
 
 
 @pytest.mark.parametrize("years, skills, kept", [

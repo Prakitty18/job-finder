@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Dict, Iterable, List, Optional, Tuple, Union
 
 from .config import Profile
+from .dealbreakers import find_dealbreaker
 from .filters import reject_reason, title_match
 from .models import Job, Match, Score
 from .scoring import Scorer
@@ -29,6 +30,9 @@ class Matcher:
     def judge(self, job: Job, now: datetime) -> Union[Score, str]:
         """Full check once the description is known: a score, or why the job is dropped."""
         reason = reject_reason(job, self.prefs, now)  # details can correct the date and location
+        if reason:
+            return reason
+        reason = find_dealbreaker(job, self.prefs)
         if reason:
             return reason
         score = self.scorer.score(job)

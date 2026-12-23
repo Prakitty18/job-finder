@@ -34,6 +34,7 @@ class Preferences:
     max_years_required: int = 2
     stretch_max_years: int = 0  # 0 turns off the "exceptional fit" exception
     stretch_min_match: float = 0.8
+    exclude_unpaid: bool = False
 
 
 @dataclass
