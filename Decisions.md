@@ -2,6 +2,15 @@
 
 Major design choices, newest first, with what was rejected and why.
 
+## 2026-12-23: Google Sheet as the app
+**Chosen:** a Google Sheet with a small script inside it. It is the place to read jobs, the memory that prevents repeats, and the late-run check.
+**Why:** free, works on a phone, and you can add a status and notes without us building anything.
+**Rejected:**
+- *A website on GitHub Pages:* a page there is public, and free accounts can't publish from a private repository.
+- *A program on localhost:* only works while the laptop is on.
+- *Saving a database file in the repository:* a commit every 3 hours, and job history in git.
+- *The official Google Sheets API:* needs a Google Cloud project and a key file. The script needs one URL and one password.
+
 ## 2026-12-23: Record first, alert second
 **Chosen:** a job is written to the sheet, sent to Telegram, and only then marked as alerted.
 **Why:** if Telegram fails, the job stays unmarked and the next run sends it. In the worst case an alert arrives twice; it never goes missing.
