@@ -84,6 +84,91 @@ profiles:
       - data center                   # building and running server halls, not data work
       - data centre
 
+  business:
+    resume: resumes/business.pdf
+    titles_priority: [product manager, product analyst, growth, strategy, founders office, chief of staff]
+    titles_include:
+      # Product
+      - associate product manager
+      - junior product manager
+      - product manager
+      - technical product manager
+      - associate technical product manager
+      - ai product manager
+      - data product manager
+      - product analyst
+      - product operations analyst
+      - product operations manager
+      - product specialist
+      # Growth
+      - growth analyst
+      - growth associate
+      - growth manager
+      - product growth analyst
+      - business growth analyst
+      - strategy analyst
+      - business strategy associate
+      - corporate strategy analyst
+      - revenue strategy analyst
+      - gtm analyst
+      - market research analyst
+      - business development analyst
+      # Program and project
+      - program manager
+      - associate program manager
+      - technical program manager
+      - project analyst
+      - project coordinator
+      - project manager
+      - associate project manager
+      - pmo analyst
+      - implementation analyst
+      # Consulting and operations
+      - business analyst
+      - associate business analyst
+      - management consultant
+      - associate consultant
+      - technology consultant
+      - analytics consultant
+      - strategy consultant
+      - business operations analyst
+      - strategy and operations analyst
+      - operations analyst
+      - chief of staff associate
+      - founders office associate
+      # Financial business roles
+      - credit strategy analyst
+      - risk strategy analyst
+      - product strategy analyst
+      - financial analyst
+      - revenue analyst
+      - payments analyst
+      - banking analyst
+    titles_exclude:
+      - senior product manager
+      - group product manager
+      - principal product manager
+      - director of product
+      - head of product
+      - vp of product
+      - senior program manager
+      - director of program management
+      - head of growth
+      - vp of growth
+      - director of strategy
+      - senior management consultant
+      - principal consultant
+      - managing director
+      - chief operating officer
+      - head of operations
+      - senior project manager
+      - field sales executive
+      - telecaller
+      - customer support representative
+      - recruitment consultant
+      - hr business partner
+      - accounts executive
+
 # Add more with: python -m jobfinder discover https://company.com
 companies:
   - {name: Razorpay, platform: greenhouse, id: razorpaysoftwareprivatelimited}

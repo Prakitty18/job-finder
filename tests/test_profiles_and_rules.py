@@ -4,10 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from jobfinder.config import ConfigError, load
+from jobfinder.config import ConfigError, Profile, load
 from jobfinder.filters import reject_reason
+from jobfinder.matching import Matcher, judge_all
 from jobfinder.models import Job
-from jobfinder.scoring import CASED_SKILLS, SKILLS, skills_in, skills_text
+from jobfinder.scoring import CASED_SKILLS, SKILLS, Scorer, skills_in, skills_text
 
 NOW = datetime(2026, 12, 23, tzinfo=timezone.utc)
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,9 +29,19 @@ def job(**changes):
     return Job(**values)
 
 
+def matcher(name, prefs, resume=SKILL_LINE):
+    return Matcher(Profile(name, Path("resume.txt"), prefs), Scorer(resume, prefs))
+
+
 def test_worldwide_accepts_any_place(example):
     for place in ("Berlin, Germany", "Remote, US", "", "3 Locations"):
         assert reject_reason(job(location=place), example["data"], NOW) is None
+
+
+def test_job_that_fits_two_profiles_is_listed_once(example):
+    matchers = [matcher(name, prefs) for name, prefs in example.items()]
+    matches, _ = judge_all([job(title="Product Analyst"), job(id="2", title="Chef")], matchers, NOW)
+    assert len(matches) == 1 and set(matches[0].profiles) == {"data", "business"}
 
 
 def test_skills_text_scores_like_the_resume():
