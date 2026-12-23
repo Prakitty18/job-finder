@@ -38,7 +38,7 @@ function doPost(event) {
     const secret = properties().getProperty('SECRET');
     if (!secret || request.secret !== secret) throw new Error('wrong secret');
     lock.waitLock(30000);
-    const actions = { known, add };
+    const actions = { known, add, pending, mark_alerted: markAlerted };
     if (!Object.keys(actions).includes(request.action)) throw new Error('unknown action');
     answer = Object.assign({ ok: true }, actions[request.action](request));
   } catch (error) {
@@ -69,6 +69,19 @@ function add(request) {
     sheet.getRange(start, 1, values.length, names.length).setValues(values);
   }
   return { added: fresh.length };
+}
+
+function pending() {
+  return { rows: readListings().rows.filter((row) => row.id && !row.alerted_at) };
+}
+
+function markAlerted(request) {
+  const { sheet, names, rows } = readListings();
+  const ids = new Set(request.ids);
+  if (!rows.length) return {};
+  const column = rows.map((row) => [ids.has(row.id) ? request.at : row.alerted_at]);
+  sheet.getRange(2, names.indexOf('alerted_at') + 1, column.length, 1).setValues(column);
+  return {};
 }
 
 // ---- helpers ----
