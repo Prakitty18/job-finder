@@ -23,6 +23,11 @@ function setup() {
     const statusRule = SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).build();
     sheet.getRange(2, headings.indexOf('Status') + 1, sheet.getMaxRows() - 1, 1).setDataValidation(statusRule);
   }
+  if (!book.getSheetByName('Runs')) {
+    const runs = book.insertSheet('Runs');
+    runs.appendRow(['Finished', 'Jobs checked', 'New jobs', 'Companies not reached']);
+    runs.setFrozenRows(1);
+  }
   sendTelegram('✅ RoleRadar is connected.');
 }
 
@@ -38,7 +43,7 @@ function doPost(event) {
     const secret = properties().getProperty('SECRET');
     if (!secret || request.secret !== secret) throw new Error('wrong secret');
     lock.waitLock(30000);
-    const actions = { known, add, pending, mark_alerted: markAlerted };
+    const actions = { known, add, pending, mark_alerted: markAlerted, check_in: checkIn };
     if (!Object.keys(actions).includes(request.action)) throw new Error('unknown action');
     answer = Object.assign({ ok: true }, actions[request.action](request));
   } catch (error) {
@@ -81,6 +86,13 @@ function markAlerted(request) {
   if (!rows.length) return {};
   const column = rows.map((row) => [ids.has(row.id) ? request.at : row.alerted_at]);
   sheet.getRange(2, names.indexOf('alerted_at') + 1, column.length, 1).setValues(column);
+  return {};
+}
+
+function checkIn(request) {
+  const runs = SpreadsheetApp.getActive().getSheetByName('Runs');
+  runs.appendRow([new Date(), request.checked, request.new, request.unreachable]);
+  if (runs.getLastRow() > 1000) runs.deleteRows(2, 500);
   return {};
 }
 
