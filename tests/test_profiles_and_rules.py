@@ -119,6 +119,14 @@ def write(tmp_path, text):
 COMPANIES = "companies: [{name: A, platform: lever, id: a}]\n"
 
 
+def test_profiles_share_and_override_defaults(tmp_path):
+    config = load(write(tmp_path, COMPANIES + "defaults: {max_age_days: 5, exclude_unpaid: true}\nprofiles:\n"
+                        "  a: {resume: a.pdf, titles_include: [x]}\n  b: {resume: b.pdf, titles_include: [y], max_age_days: 9}"))
+    a, b = config.profiles
+    assert (a.preferences.max_age_days, b.preferences.max_age_days, b.preferences.exclude_unpaid) == (5, 9, True)
+    assert a.resume.name == "a.pdf" and b.resume.parent == tmp_path.resolve()
+
+
 def test_original_config_format_still_works(tmp_path):
     (profile,) = load(write(tmp_path, COMPANIES + "resume: r.pdf\npreferences: {titles_include: [x]}")).profiles
     assert profile.resume.name == "r.pdf" and profile.preferences.titles_include == ["x"]
