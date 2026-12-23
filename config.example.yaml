@@ -23,6 +23,7 @@ defaults:
     - PhD
     - MBA
     - chartered accountant
+    - security clearance
 
 profiles:
   data:

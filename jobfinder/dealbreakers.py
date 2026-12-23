@@ -39,6 +39,7 @@ QUALIFICATIONS: Dict[str, Qualification] = {
     "chartered accountant": Qualification(
         _words(r"\bchartered accountant\b|\bcertified public accountant\b|\bcpa (?:licen[cs]e|certifi\w+|required)|\bqualified ca\b"),
         _OTHER_DEGREE, at_start=True),
+    "security clearance": Qualification(_words(r"\bsecurity clearance\b|\bTS/SCI\b")),
 }
 
 _UNPAID = _words(

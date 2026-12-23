@@ -72,6 +72,7 @@ def test_worldwide_accepts_any_place(example):
     ("Active enrollment in a Ph.D. or Master's program is required", None),
     ("MBA from a top school is mandatory", "requires MBA"),
     ("MBA or B.Tech required", None),
+    ("Must hold an active security clearance", "requires security clearance"),
     ("This is an unpaid internship", "unpaid"),
     ("Up to 10 days of unpaid leave", None),
     ("Compensation is commission only", "commission only"),
