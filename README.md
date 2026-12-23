@@ -119,3 +119,8 @@ The cloud uses `config.example.yaml`, so change titles, rules and companies ther
 | ✅ Running again | Google | The next run finished |
 
 If Telegram is down, unsent jobs are sent by the next run.
+
+### Using the sheet
+
+- Set **Status** (Applied, Interview, ...) and write **Notes** freely. You can sort, filter and move columns.
+- **Don't delete rows or rename columns.** The rows are the memory: a deleted job can be listed again. Mark it *Not interested* and filter it out instead.
