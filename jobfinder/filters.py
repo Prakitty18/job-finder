@@ -45,7 +45,7 @@ def required_years(description: str, title: str = "") -> Optional[int]:
 
 
 def location_ok(job: Job, prefs: Preferences) -> bool:
-    if first_phrase(job.location, prefs.locations):
+    if first_phrase("worldwide", prefs.locations) or first_phrase(job.location, prefs.locations):
         return True
     # "Remote" alone is worth showing; "Remote, US" is not.
     return prefs.include_remote and job.remote and normalize(job.location) in _OPEN_REMOTE
