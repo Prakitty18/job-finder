@@ -262,8 +262,16 @@ companies:
   # Workday ids are the start of the careers address: <company>.<wdN>/<site>
   - {name: NVIDIA, platform: workday, id: nvidia.wd5/NVIDIAExternalCareerSite}
   - {name: Adobe, platform: workday, id: adobe.wd5/external_experienced}
+  - {name: Mastercard, platform: workday, id: mastercard.wd1/CorporateCareers}
   - {name: Salesforce, platform: workday, id: salesforce.wd12/External_Career_Site}
+  - {name: PayPal, platform: workday, id: paypal.wd1/jobs}
   - {name: Intel, platform: workday, id: intel.wd1/External}
+  - {name: BlackRock, platform: workday, id: blackrock.wd1/BlackRock_Professional}
+  - {name: Morgan Stanley, platform: workday, id: ms.wd5/External}
+  - {name: Barclays, platform: workday, id: barclays.wd3/External_Career_Site_Barclays}
+  - {name: S&P Global, platform: workday, id: spgi.wd5/SPGI_Careers}
+  - {name: LSEG, platform: workday, id: lseg.wd3/Careers}
+  - {name: Citi, platform: workday, id: citi.wd5/2}
   - {name: Workday, platform: workday, id: workday.wd5/Workday}
   - {name: HP, platform: workday, id: hp.wd5/ExternalCareerSite}
   - {name: Zoom, platform: workday, id: zoom.wd5/Zoom}
