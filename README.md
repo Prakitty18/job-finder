@@ -1,77 +1,39 @@
-# Job Finder
+# RoleRadar
 
-Finds recent job postings that fit your resume, straight from companies' own job boards, and gives you a ranked list with links.
+Finds new jobs on companies' own career sites, scores them against your resume, and lists each one **once** in a Google Sheet and on Telegram.
 
-**Completely free.** No paid APIs, no accounts, no API keys. Everything runs on your own computer, and your resume never leaves it.
-
-```
-Checking 60 companies...
-Read 14,600 open jobs; 14 fit your basic criteria.
-```
+**Completely free.** No paid APIs and no AI services.
 
 ## How it works
 
-1. **Fetch.** Reads every open job from the free public feeds of the hiring platforms companies use: Greenhouse, Lever, Ashby and SmartRecruiters. No scraping of LinkedIn or other job sites.
-2. **Filter.** Keeps jobs with the right title and location, posted recently, that don't ask for more experience than you set.
-3. **Score.** Rates each remaining job from 0 to 100 against your resume.
-4. **Report.** Writes an HTML page of ranked jobs with links, matching skills and gaps. Jobs you haven't been shown before are marked **New**.
-
-## Setup
-
-Needs Python 3.9 or later.
-
-```bash
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-cp config.example.yaml config.yaml
+```
+ every 3 hours                                        free, on your Google account
+┌────────────────┐   new jobs, "I finished"   ┌──────────────────────────────────┐
+│ GitHub Actions │ ─────────────────────────► │ Google Sheet: every job, once    │
+│ fetch → filter │ ◄───────────────────────── │ hourly check: did a run finish?  │
+│ → score        │     jobs already listed    └────────────────┬─────────────────┘
+└───────┬────────┘                                             │ "the search is late"
+        │ new jobs, "a run failed"                             ▼
+        └──────────────────────────────────────────────►  Telegram
 ```
 
-Edit `config.yaml`: point `resume` at your file, then adjust titles, locations and companies.
+1. **Fetch** every open job from the public feeds of Greenhouse, Lever, Ashby, SmartRecruiters and Workday.
+2. **Filter** by title, location, age, experience and deal-breakers, separately for each profile.
+3. **Score** what is left from 0 to 100 against that profile's resume.
+4. **List** jobs that are not in the sheet yet, then send them to Telegram.
 
-## Use
+| File | Job |
+|---|---|
+| `jobfinder/sources.py` | Reads each hiring platform |
+| `jobfinder/filters.py` | Title, location, age and years of experience |
+| `jobfinder/dealbreakers.py` | Unpaid work, scams, qualifications you don't have |
+| `jobfinder/scoring.py` | Skills list and score |
+| `jobfinder/matching.py` | Applies every profile and merges duplicates |
+| `jobfinder/store.py` | Remembers listed jobs: Google Sheet, or a file on your computer |
+| `jobfinder/ads.py` | Remembers ads already read, so runs are quick and polite |
+| `jobfinder/notify.py` | Telegram messages |
+| `jobfinder/cli.py` | The commands |
+| `google/Code.gs` | The script inside the Google Sheet, including the late-run check |
+| `.github/workflows/find-jobs.yml` | The schedule |
 
-```bash
-.venv/bin/python -m jobfinder run               # find and rank jobs
-.venv/bin/python -m jobfinder run --only-new    # hide jobs shown before
-.venv/bin/python -m jobfinder run --days 7      # only the last week
-.venv/bin/python -m jobfinder discover https://company.com   # find a company's job board
-```
-
-`discover` follows the careers links on a company's website and prints the line to add to `config.yaml`.
-
-### Run it every day (Mac)
-
-```bash
-.venv/bin/python -m jobfinder daily --at 09:00   # new jobs open in your browser each morning
-.venv/bin/python -m jobfinder daily --off        # stop
-```
-
-This adds a background item to macOS. On a computer managed by your employer or school, check that this is allowed first. macOS also blocks background programs from reading Downloads, Documents and Desktop, so keep your resume in this folder.
-
-## How scoring works
-
-Scores follow fixed rules, so the same job and resume always give the same score:
-
-- **Skills:** how many of the skills in the ad are on your resume. Optional ("nice to have") skills count for less.
-- **Title:** titles in `titles_priority` score higher.
-- **Experience:** internships and entry-level jobs score higher. Ads that want an experienced hire score lower.
-
-Treat scores as a guide to what to read first. They compare words and don't understand meaning.
-
-## Privacy
-
-`config.yaml`, resumes, job history and reports are ignored by git. The only thing sent over the internet is the request for each company's public job list.
-
-## Limits
-
-- Companies on other platforms (Workday, for example) or with fully custom careers pages aren't supported yet.
-- `discover` can't read careers pages that load their jobs with JavaScript.
-- Required experience is read from the ad's wording and can be missed when it is phrased unusually.
-- Some companies keep "evergreen" ads open without a specific vacancy.
-
-## Tests
-
-```bash
-.venv/bin/pip install pytest
-.venv/bin/python -m pytest
-```
+Reasons behind these choices are in [Decisions.md](Decisions.md).
