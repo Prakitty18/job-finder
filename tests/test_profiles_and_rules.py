@@ -61,6 +61,20 @@ def test_worldwide_accepts_any_place(example):
         assert reject_reason(job(location=place), example["data"], NOW) is None
 
 
+@pytest.mark.parametrize("years, skills, kept", [
+    (3, SKILL_LINE, True), (4, SKILL_LINE, True),
+    (6, SKILL_LINE, True),  # every skill matches: an exceptional fit
+    (6, SKILL_LINE + ", Java, Kafka, Terraform, Scala", False),
+    (6, "Python", False),  # one matching skill proves little
+    (8, SKILL_LINE, False),
+])
+def test_experience_limit_and_exception(example, years, skills, kept):
+    answer = matcher("data", example["data"]).judge(job(min_years=years, description=skills), NOW)
+    assert isinstance(answer, Score) is kept
+    if kept:
+        assert answer.reason.startswith("Stretch") is (years > 4)
+
+
 def test_similar_title_needs_matching_skills(example):
     judge = matcher("data", example["data"]).judge
     assert isinstance(judge(job(title="Decisioning Analyst"), NOW), Score)

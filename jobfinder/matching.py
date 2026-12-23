@@ -9,6 +9,8 @@ from .filters import reject_reason, title_match
 from .models import Job, Match, Score
 from .scoring import Scorer
 
+_STRETCH_MIN_SKILLS = 6  # "8 of 10 skills" is an exceptional fit; "1 of 1" is not
+
 
 @dataclass
 class Matcher:
@@ -33,8 +35,17 @@ class Matcher:
             if len(score.matches) < self.prefs.title_variants.min_skill_matches:
                 return "similar title but few matching skills"
         if job.min_years is not None and job.min_years > self.prefs.max_years_required:
-            return "asks for more experience"
+            if not self._exceptional(job, score):
+                return "asks for more experience"
+            score.reason = f"Stretch: {score.reason}"
         return score
+
+    def _exceptional(self, job: Job, score: Score) -> bool:
+        return (
+            job.min_years <= self.prefs.stretch_max_years
+            and len(score.matches) >= _STRETCH_MIN_SKILLS
+            and score.skill_match >= self.prefs.stretch_min_match
+        )
 
 
 def first_reason(reasons: Iterable[str]) -> str:

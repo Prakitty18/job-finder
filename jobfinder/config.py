@@ -31,6 +31,8 @@ class Preferences:
     max_age_days: float = 14
     preferred_years: int = 1
     max_years_required: int = 2
+    stretch_max_years: int = 0  # 0 turns off the "exceptional fit" exception
+    stretch_min_match: float = 0.8
 
 
 @dataclass

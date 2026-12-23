@@ -7,9 +7,12 @@ defaults:
   include_remote: true                # only matters when locations is not worldwide
   max_age_days: 30
 
-  # Experience: 0-3 years is preferred, and 4 is allowed.
+  # Experience: 0-3 years is preferred, 4 is allowed, and 5-7 only for an exceptional
+  # fit (at least 6 matching skills, and 80% of the skills the ad names).
   preferred_years: 3
   max_years_required: 4
+  stretch_max_years: 7
+  stretch_min_match: 0.8
 
   exclude_senior_titles: true         # senior, sr, staff, lead, principal, director, head, VP
 
