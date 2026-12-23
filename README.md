@@ -132,3 +132,11 @@ It keeps running by itself. Secrets, variables and the schedule are kept, and Gi
 The difference is the free allowance. Public repositories run free without limit. Private ones on GitHub's free plan get $12 of usage a month (checked December 2026), which is 2,000 minutes at $0.006 each. Running every 3 hours is about 240 runs a month, so it stays free while a run takes 8 minutes or less. Without a payment card on file, GitHub stops the runs at the limit instead of charging you, and the late-run message tells you.
 
 To use less, change `*/3` to `*/6` in `find-jobs.yml` and raise `LATE_AFTER_HOURS` in the Google script to 9.
+
+## Settings
+
+Everything is in `config.example.yaml` with comments. Settings under `defaults` apply to every profile, and a profile can override any of them.
+
+- **Titles:** a job is kept when its title contains a phrase from `titles_include`, or a topic *and* a role from `title_variants`. The second kind must also name a few of your skills.
+- **Experience:** up to 3 years is preferred, 4 is allowed, and 5 to 7 is kept only for an exceptional fit, marked **Stretch**.
+- **Deal-breakers:** ads that clearly require something in `missing_qualifications` are dropped. **Check this list**, and delete anything you do have.
