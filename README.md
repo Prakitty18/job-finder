@@ -156,3 +156,16 @@ A job is a repeat when its id is already in the sheet, or when the same company 
 - If a Workday site objects to automated visitors, RoleRadar stops asking it until the next run, and never tries to get around the check. When it refuses to show an ad for a full day, the job is listed anyway with **Unchecked** in the *Why* column: only its title, place and date were compared with your rules. If a company is always under *Companies not reached* in the **Runs** tab, Workday doesn't accept visitors from GitHub's machines; remove it from the settings or run the search on your own computer.
 - Rules read wording. An oddly phrased requirement can slip through, so read the ad before applying.
 - `discover` can't read careers pages that load their jobs with JavaScript.
+
+## Privacy
+
+Resumes, `config.yaml`, job history and reports are ignored by git. The cloud gets a list of skill names, not your resume, and its logs show counts only.
+
+## Tests
+
+```powershell
+.\.venv\Scripts\python -m pip install pytest
+.\.venv\Scripts\python -m pytest
+```
+
+The Google script is tested too when Node.js is installed. Tests never use the internet, your sheet or your chat.
