@@ -19,6 +19,7 @@ class Preferences:
     locations: List[str] = field(default_factory=list)
     include_remote: bool = True
     max_age_days: float = 14
+    preferred_years: int = 1
     max_years_required: int = 2
 
 

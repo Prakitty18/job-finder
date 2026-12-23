@@ -120,13 +120,13 @@ class Scorer:
         skill_match = len(matches) / len(wanted) if wanted else 0.0
         return Score(max(0, min(total, 100)), reason, matches, gaps, skill_match)
 
-    @staticmethod
-    def _experience(job: Job) -> Tuple[int, str]:
+    def _experience(self, job: Job) -> Tuple[int, str]:
         years = job.min_years
         if _ENTRY_TITLE.search(job.title) or (not years and _ENTRY_WORDING.search(job.description)):
             return 15, "open to interns, freshers or new graduates"
         if years is not None:
-            return {0: 15, 1: 10}.get(years, 3), f"asks for {years}+ years"
+            points = 15 if years == 0 else 10 if years <= self.prefs.preferred_years else 3
+            return points, f"asks for {years}+ years"
         if _SENIOR_WORDING.search(job.description):
             return -15, "the wording suggests they want an experienced hire"
         return 6, "years of experience not stated"
