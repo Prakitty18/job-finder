@@ -1,9 +1,36 @@
 """Role profiles, title matching, experience limits and deal-breakers."""
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
 from jobfinder.config import ConfigError, load
+from jobfinder.filters import reject_reason
+from jobfinder.models import Job
 from jobfinder.scoring import CASED_SKILLS, SKILLS, skills_in, skills_text
+
+NOW = datetime(2026, 12, 23, tzinfo=timezone.utc)
+ROOT = Path(__file__).resolve().parent.parent
+SKILL_LINE = "Python, SQL, machine learning, statistics, Tableau, Airflow, Docker, AWS"
+
+
+@pytest.fixture(scope="module")
+def example(tmp_path_factory):
+    """The settings file that ships with the project, so its rules are what gets tested."""
+    return {p.name: p.preferences for p in load(ROOT / "config.example.yaml").profiles}
+
+
+def job(**changes):
+    values = dict(company="Acme", platform="lever", board="acme", id="1", title="Data Scientist",
+                  url="https://example.com/1", location="Berlin, Germany",
+                  posted_at=NOW - timedelta(days=3), description=SKILL_LINE)
+    values.update(changes)
+    return Job(**values)
+
+
+def test_worldwide_accepts_any_place(example):
+    for place in ("Berlin, Germany", "Remote, US", "", "3 Locations"):
+        assert reject_reason(job(location=place), example["data"], NOW) is None
 
 
 def test_skills_text_scores_like_the_resume():

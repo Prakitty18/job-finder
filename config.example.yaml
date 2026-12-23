@@ -1,58 +1,88 @@
 # Copy this file to config.yaml and edit it. config.yaml is never committed.
+# The cloud run uses this file unless a config.yaml has been committed.
 
-resume: ~/Documents/resume.pdf        # .pdf, .txt or .md
-
-preferences:
-  # A job is kept when its title contains one of these phrases...
-  titles_include:
-    - data scientist
-    - data science
-    - data analyst
-    - analytics
-    - business analyst
-    - product analyst
-    - risk analyst
-    - business intelligence
-    - data insights
-    - decision scientist
-    - applied scientist
-    - research engineer
-    - machine learning
-    - ML engineer
-    - MLE
-    - AI engineer
-    - AI/ML
-    - AI intern
-    - software intern
-    - engineering intern
-    - analyst intern
-    - research intern
-    - graduate engineer
-    - generative AI
-    - genai
-    - LLM
-    - NLP
-    - quantitative researcher
-    - quantitative analyst
-    - forward deployed engineer
-    - data engineer
-    - data platform
-    - software engineer
-    - software development engineer
-    - software developer
-    - software engineering
-    - SDE
-    - backend
-    - full stack
-    - fullstack
-  # ...and none of these.
-  titles_exclude: [senior, sr, staff, lead, principal, manager, director, head, architect, vp, vice president, president, II, III, IV, "2", "3", "4"]
-  # These roles rank higher.
-  titles_priority: [data scientist, data science, applied scientist, machine learning, ML engineer, AI engineer, AI/ML, AI intern, generative AI, genai, LLM, NLP]
-  locations: [India, Bengaluru, Bangalore, Mumbai, Gurugram, Gurgaon, Delhi, Noida, Hyderabad, Pune, Chennai]
-  include_remote: true                # remote jobs with no country restriction
+# Settings shared by every profile. A profile can override any of them.
+defaults:
+  locations: [worldwide]              # or a list, such as [India, Singapore, London]
+  include_remote: true                # only matters when locations is not worldwide
   max_age_days: 30
-  max_years_required: 2               # skip jobs asking for more experience than this
+
+  # Experience: 0-3 years is preferred, and 4 is allowed.
+  preferred_years: 3
+  max_years_required: 4
+
+  exclude_senior_titles: true         # senior, sr, staff, lead, principal, director, head, VP
+
+profiles:
+  data:
+    resume: resumes/data.pdf          # .pdf, .txt or .md
+    titles_priority: [data scientist, data science, applied scientist, machine learning, ML engineer, AI engineer, AI/ML, AI intern, generative AI, genai, LLM, NLP]
+    titles_include:
+      # Data science
+      - data scientist
+      - associate data scientist
+      - junior data scientist
+      - graduate data scientist
+      - applied scientist
+      - decision scientist
+      # Analytics
+      - data analyst
+      - business data analyst
+      - product analyst
+      - business analyst
+      - analytics analyst
+      - decision analyst
+      - insights analyst
+      - strategy analyst
+      - quantitative analyst
+      # AI / ML
+      - machine learning engineer
+      - associate machine learning engineer
+      - ai engineer
+      - applied ai engineer
+      - generative ai engineer
+      - nlp engineer
+      - llm engineer
+      - ai research engineer
+      - mlops engineer
+      # Risk and fintech
+      - credit risk analyst
+      - risk analyst
+      - risk modelling analyst
+      - fraud analyst
+      - financial data analyst
+      - quantitative research analyst
+      # Data engineering
+      - data engineer
+      - associate data engineer
+      - analytics engineer
+      - etl developer
+      - data platform engineer
+      - business intelligence analyst
+      - bi developer
+    titles_exclude:
+      - senior data scientist
+      - senior data analyst
+      - senior data engineer
+      - senior machine learning engineer
+      - senior ai engineer
+      - lead data scientist
+      - lead data analyst
+      - lead data engineer
+      - principal data scientist
+      - principal engineer
+      - staff engineer
+      - director
+      - head of data
+      - head of analytics
+      - chief data officer
+      - data science manager
+      - analytics manager
+      - data entry
+      - data transcription
+      - manual data processing
+      - data center                   # building and running server halls, not data work
+      - data centre
 
 # Add more with: python -m jobfinder discover https://company.com
 companies:
