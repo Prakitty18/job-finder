@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Iterable, List, Optional, Tuple, Union
 
 from .config import Profile
-from .filters import reject_reason
+from .filters import reject_reason, title_match
 from .models import Job, Match, Score
 from .scoring import Scorer
 
@@ -29,6 +29,9 @@ class Matcher:
         if reason:
             return reason
         score = self.scorer.score(job)
+        if title_match(job.title, self.prefs) == "variant":
+            if len(score.matches) < self.prefs.title_variants.min_skill_matches:
+                return "similar title but few matching skills"
         if job.min_years is not None and job.min_years > self.prefs.max_years_required:
             return "asks for more experience"
         return score
