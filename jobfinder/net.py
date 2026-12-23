@@ -26,13 +26,16 @@ def _asked_to_wait(error: urllib.error.HTTPError) -> float:
     return min(int(asked), 30) if asked.isdigit() else 5
 
 
-def fetch(url: str, timeout: int = 25, retries: int = 2) -> Tuple[str, str]:
-    """Return (body text, final URL). Raises FetchError with a readable reason."""
+def fetch(url: str, timeout: int = 25, retries: int = 2, payload: Optional[Any] = None) -> Tuple[str, str]:
+    """Return (body text, final URL). Sends `payload` as JSON if given. Raises FetchError."""
     if not url.lower().startswith(("http://", "https://")):
         raise FetchError(f"not a web address: {url}")
-    request = urllib.request.Request(
-        url, headers={"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"}
-    )
+    headers = {"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"}
+    data = None
+    if payload is not None:
+        headers["Content-Type"] = "application/json"
+        data = json.dumps(payload).encode("utf-8")
+    request = urllib.request.Request(url, headers=headers, data=data)
     status = None
     for attempt in range(retries + 1):
         pause = 1.5 * (attempt + 1)
@@ -54,8 +57,8 @@ def fetch(url: str, timeout: int = 25, retries: int = 2) -> Tuple[str, str]:
     raise _failure(reason, status)
 
 
-def fetch_json(url: str) -> Any:
-    body, _ = fetch(url)
+def fetch_json(url: str, payload: Optional[Any] = None, timeout: int = 25, retries: int = 2) -> Any:
+    body, _ = fetch(url, timeout=timeout, retries=retries, payload=payload)
     try:
         return json.loads(body)
     except ValueError as error:
