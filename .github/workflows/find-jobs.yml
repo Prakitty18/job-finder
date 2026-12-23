@@ -1,6 +1,9 @@
 name: Find jobs
 
 on:
+  schedule:
+    # Every 3 hours. Not on the hour, because GitHub is busiest then and may skip runs.
+    - cron: "23 */3 * * *"
   workflow_dispatch: # adds a "Run workflow" button
 
 permissions:
@@ -12,6 +15,8 @@ concurrency: # never two searches at once
 
 jobs:
   search:
+    # The schedule stays off until you create the variable ROLE_RADAR_ON with the value true.
+    if: github.event_name == 'workflow_dispatch' || vars.ROLE_RADAR_ON == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
