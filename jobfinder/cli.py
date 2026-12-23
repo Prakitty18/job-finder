@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from . import schedule
+from .ads import AdCache
 from .config import Config, ConfigError, load
 from .discover import discover
 from .filters import required_years
@@ -41,7 +42,9 @@ def fetch_all(config: Config) -> Tuple[List[Job], Dict[str, str]]:
     return jobs, failures
 
 
-def shortlist(jobs: List[Job], matchers: List[Matcher], now: datetime) -> Tuple[List[Match], Counter]:
+def shortlist(
+    jobs: List[Job], matchers: List[Matcher], now: datetime, ads: AdCache
+) -> Tuple[List[Match], Counter]:
     """Drop what no profile wants, read the full ad of the rest, then judge those."""
     dropped: Counter = Counter()
     kept = []
@@ -59,9 +62,10 @@ def shortlist(jobs: List[Job], matchers: List[Matcher], now: datetime) -> Tuple[
             return False
         return True
 
-    unread = [job for job in kept if not job.description]
+    unread = [job for job in kept if not job.description and not ads.fill(job)]
     with ThreadPoolExecutor(ADS_AT_ONCE) as pool:
         described = list(pool.map(describe, unread))
+    ads.save(job for job, ok in zip(unread, described) if ok)
     waiting = {job.key for job, ok in zip(unread, described) if not ok}
     dropped["could not be opened (will retry)"] = len(waiting)
     ready = [job for job in kept if job.key not in waiting]
@@ -106,6 +110,7 @@ def run(args: argparse.Namespace) -> int:
     now = datetime.now(timezone.utc)
     only_new = args.only_new or args.daily
     store = LocalStore(config_path.parent / "data" / "jobs.db")
+    ads = AdCache(config_path.parent / "data" / "ads.db", now)
     try:
         known = store.known()
 
@@ -119,7 +124,7 @@ def run(args: argparse.Namespace) -> int:
         total = len(jobs)
         if only_new:  # skip known jobs early, so their full ads are not read again
             jobs = [job for job in jobs if not known.has(job, now)]
-        found, dropped = shortlist(jobs, matchers, now)
+        found, dropped = shortlist(jobs, matchers, now, ads)
         found = [m._replace(is_new=not known.has(m.job, now)) for m in found]
         if only_new:
             found = [m for m in found if m.is_new]
@@ -139,6 +144,7 @@ def run(args: argparse.Namespace) -> int:
         store.add([to_row(m, now) for m in matches if m.is_new])
     finally:
         store.close()
+        ads.close()
     if only_new and not matches:
         print("No new jobs since the last run.")
         return 0
