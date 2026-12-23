@@ -21,7 +21,7 @@ from .notify import NotifyError, Telegram, build_messages, open_telegram
 from .report import render_html, render_text
 from .resume import ResumeError, read_resume
 from .schedule import ScheduleError
-from .scoring import Scorer
+from .scoring import Scorer, skills_text
 from .sources import list_jobs, load_description
 from .store import LocalStore, SheetStore, StoreError, open_store, to_row
 
@@ -182,6 +182,14 @@ def run(args: argparse.Namespace) -> int:
     return 0
 
 
+def show_skills(args: argparse.Namespace) -> int:
+    """Print what scoring sees in each resume, to use in the cloud instead of the resume itself."""
+    for matcher in build_matchers(load(Path(args.config).resolve()), args.profile):
+        print(f"--- {matcher.profile.name}: copy the line below")
+        print(skills_text(sorted(matcher.scorer.have)))
+    return 0
+
+
 def set_schedule(args: argparse.Namespace) -> int:
     if args.off:
         print("Daily run turned off." if schedule.turn_off() else "The daily run was already off.")
@@ -225,6 +233,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     daily.add_argument("--off", action="store_true", help="stop the daily run")
     daily.add_argument("--config", default="config.yaml")
     daily.set_defaults(handler=set_schedule)
+    skills = commands.add_parser("skills", help="show the skills found in each resume")
+    skills.add_argument("--config", default="config.yaml")
+    skills.add_argument("--profile", help="use only this profile")
+    skills.set_defaults(handler=show_skills)
     finder = commands.add_parser("discover", help="find a company's job board from its website")
     finder.add_argument("website")
     finder.add_argument("--name", help="company name to use in config.yaml")
