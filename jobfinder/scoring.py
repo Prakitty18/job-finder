@@ -85,7 +85,7 @@ def skills_in(text: str) -> List[str]:
     return found + [name for name, pattern in CASED_SKILLS.items() if pattern.search(text)]
 
 
-def _split_optional(description: str) -> Tuple[str, str]:
+def split_optional(description: str) -> Tuple[str, str]:
     """Split an ad into what it requires and what it calls optional."""
     required, optional, in_optional_section = [], [], False
     for line in description.split("\n"):
@@ -104,7 +104,7 @@ class Scorer:
         self.prefs = prefs
 
     def score(self, job: Job) -> Score:
-        required_text, optional_text = _split_optional(job.description)
+        required_text, optional_text = split_optional(job.description)
         required = skills_in(f"{job.title}\n{required_text}")
         optional = [s for s in skills_in(optional_text) if s not in required]
         wanted = required + optional
