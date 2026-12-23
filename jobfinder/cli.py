@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from . import schedule
 from .ads import AdCache
@@ -17,6 +17,7 @@ from .filters import required_years
 from .matching import Matcher, first_reason, judge_all, merge_same_ad
 from .models import Job, Match
 from .net import FetchError
+from .notify import NotifyError, Telegram, build_messages, open_telegram
 from .report import render_html, render_text
 from .resume import ResumeError, read_resume
 from .schedule import ScheduleError
@@ -104,6 +105,16 @@ def write_report(folder: Path, page: str, now: datetime) -> Path:
     return path
 
 
+def send_alerts(store: Any, telegram: Telegram, now: datetime) -> int:
+    """Send every listed job that has not been sent yet, including any an earlier run failed to send."""
+    rows = store.pending()
+    if rows:
+        for message in build_messages(rows, store.link):
+            telegram.send(message)
+        store.mark_alerted([row["id"] for row in rows], now)
+    return len(rows)
+
+
 def run(args: argparse.Namespace) -> int:
     config_path = Path(args.config).resolve()
     config = load(config_path)
@@ -111,6 +122,7 @@ def run(args: argparse.Namespace) -> int:
         for profile in config.profiles:
             profile.preferences = replace(profile.preferences, max_age_days=args.days)
     matchers = build_matchers(config, args.profile)
+    telegram = open_telegram()
     now = datetime.now(timezone.utc)
     only_new = args.only_new or args.daily
     store = LocalStore(config_path.parent / "data" / "jobs.db")
@@ -146,9 +158,12 @@ def run(args: argparse.Namespace) -> int:
             page = render_html(matches, failures, total, len(config.companies) - len(failures), days, now)
             path = write_report(config_path.parent / "reports", page, now)
         store.add([to_row(m, now) for m in matches if m.is_new])
+        sent = send_alerts(store, telegram, now) if telegram else 0
     finally:
         store.close()
         ads.close()
+    if sent:
+        print(f"Sent {sent} jobs to Telegram.")
     if only_new and not matches:
         print("No new jobs since the last run.")
         return 0
@@ -210,6 +225,6 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = parser.parse_args(argv)
     try:
         return args.handler(args)
-    except (ConfigError, ResumeError, ScheduleError) as error:
+    except (ConfigError, NotifyError, ResumeError, ScheduleError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 2

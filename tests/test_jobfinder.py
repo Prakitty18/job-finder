@@ -229,6 +229,8 @@ def test_config_errors_are_readable(tmp_path):
 @pytest.fixture
 def project(tmp_path, monkeypatch):
     """A complete setup with one fake company, for running real commands."""
+    for name in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"):
+        monkeypatch.delenv(name, raising=False)  # tests must never write to the real chat
     (tmp_path / "resume.txt").write_text("Python SQL machine learning " * 20)
     (tmp_path / "config.yaml").write_text(
         "resume: resume.txt\npreferences: {titles_include: [data scientist], locations: [India]}\n"

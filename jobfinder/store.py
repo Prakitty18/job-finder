@@ -4,7 +4,7 @@ import hashlib
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, NamedTuple
+from typing import Any, Dict, List, NamedTuple, Optional
 from urllib.parse import quote
 
 from .models import Job, Match
@@ -64,6 +64,8 @@ def _known(rows: List[Any]) -> Known:
 class LocalStore:
     """A database file, plus listings.csv: a copy you can open in Excel."""
 
+    link: Optional[str] = None
+
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         self.sheet = path.parent / "listings.csv"
@@ -98,6 +100,14 @@ class LocalStore:
                 writer.writerows([_plain_text(value) for value in row] for row in rows)
         except PermissionError:
             print(f"  {self.sheet.name} is open in another program, so it was not updated. The next run will update it.")
+
+    def pending(self) -> List[Dict[str, Any]]:
+        rows = self._db.execute("SELECT * FROM listings WHERE alerted_at = '' ORDER BY score DESC").fetchall()
+        return [dict(zip(COLUMNS, row)) for row in rows]
+
+    def mark_alerted(self, ids: List[str], now: datetime) -> None:
+        with self._db:
+            self._db.executemany("UPDATE listings SET alerted_at = ? WHERE id = ?", [(now.isoformat(), i) for i in ids])
 
 
 def _plain_text(value: Any) -> Any:
