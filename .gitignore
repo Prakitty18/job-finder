@@ -1,6 +1,7 @@
 # Private: resume, preferences, history and results
 config.yaml
 data/
+resumes/
 reports/
 *.pdf
 *.docx
