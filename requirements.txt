@@ -1,4 +1,2 @@
-anthropic>=0.125,<1
 pypdfium2>=5.0
 PyYAML>=6.0
-pydantic>=2.0

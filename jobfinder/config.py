@@ -5,7 +5,6 @@ from typing import Any, Dict, List
 import yaml
 
 PLATFORMS = ("greenhouse", "lever", "ashby", "smartrecruiters")
-ENGINES = ("auto", "claude", "basic")
 
 
 class ConfigError(Exception):
@@ -21,14 +20,6 @@ class Preferences:
     include_remote: bool = True
     max_age_days: float = 14
     max_years_required: int = 2
-    notes: str = ""
-
-
-@dataclass
-class Scoring:
-    engine: str = "auto"
-    model: str = "claude-opus-5-6"
-    max_jobs_per_run: int = 40
 
 
 @dataclass
@@ -42,7 +33,6 @@ class Company:
 class Config:
     resume: Path
     preferences: Preferences
-    scoring: Scoring
     companies: List[Company]
 
 
@@ -71,11 +61,8 @@ def load(path: Path) -> Config:
     config = Config(
         resume=(path.parent / Path(str(raw["resume"])).expanduser()).resolve(),
         preferences=_build(Preferences, raw["preferences"], "preferences"),
-        scoring=_build(Scoring, raw.get("scoring") or {}, "scoring"),
         companies=[_build(Company, item, "companies") for item in raw["companies"]],
     )
-    if config.scoring.engine not in ENGINES:
-        raise ConfigError(f"scoring engine must be one of: {', '.join(ENGINES)}")
     for company in config.companies:
         if company.platform not in PLATFORMS:
             raise ConfigError(f"{company.name}: platform must be one of {', '.join(PLATFORMS)}")

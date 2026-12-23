@@ -1,4 +1,3 @@
-import re
 from pathlib import Path
 
 
@@ -24,10 +23,3 @@ def read_resume(path: Path) -> str:
     if len(text.strip()) < 200:
         raise ResumeError(f"{path.name} has almost no readable text; is it a scanned image?")
     return text
-
-
-def redact_contacts(text: str) -> str:
-    """Drop email addresses, links and phone numbers; scoring never needs them."""
-    text = re.sub(r"\S+@\S+\.\S+", "[email]", text)
-    text = re.sub(r"(?:https?://|www\.)\S+", "[link]", text)
-    return re.sub(r"\+?\(?\d(?:[\s().-]?\d){9,13}(?!\d)", "[phone]", text)

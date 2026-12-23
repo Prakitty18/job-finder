@@ -28,4 +28,3 @@ class Score:
     reason: str
     matches: List[str] = field(default_factory=list)
     gaps: List[str] = field(default_factory=list)
-    engine: str = "basic"

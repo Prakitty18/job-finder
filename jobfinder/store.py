@@ -1,26 +1,20 @@
-"""Remembers which jobs you have been shown, and past scores so none is paid for twice."""
-import json
+"""Remembers which jobs you have been shown, so later runs can point out the new ones."""
 import sqlite3
-from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
-from typing import Iterable, Optional
+from typing import Iterable
 
-from .models import Job, Score
+from .models import Job
 
 
 class Store:
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(str(path))
-        self._db.executescript("""
-            CREATE TABLE IF NOT EXISTS shown (
-                key TEXT PRIMARY KEY, company TEXT, title TEXT, url TEXT, first_shown TEXT
-            );
-            CREATE TABLE IF NOT EXISTS scores (
-                key TEXT, fingerprint TEXT, payload TEXT, PRIMARY KEY (key, fingerprint)
-            );
-        """)
+        self._db.execute(
+            "CREATE TABLE IF NOT EXISTS shown "
+            "(key TEXT PRIMARY KEY, company TEXT, title TEXT, url TEXT, first_shown TEXT)"
+        )
 
     def close(self) -> None:
         self._db.close()
@@ -33,17 +27,4 @@ class Store:
             self._db.executemany(
                 "INSERT OR IGNORE INTO shown VALUES (?, ?, ?, ?, ?)",
                 [(j.key, j.company, j.title, j.url, now.isoformat()) for j in jobs],
-            )
-
-    def get_score(self, job: Job, fingerprint: str) -> Optional[Score]:
-        row = self._db.execute(
-            "SELECT payload FROM scores WHERE key = ? AND fingerprint = ?", (job.key, fingerprint)
-        ).fetchone()
-        return Score(**json.loads(row[0])) if row else None
-
-    def save_score(self, job: Job, fingerprint: str, score: Score) -> None:
-        with self._db:
-            self._db.execute(
-                "INSERT OR REPLACE INTO scores VALUES (?, ?, ?)",
-                (job.key, fingerprint, json.dumps(asdict(score))),
             )

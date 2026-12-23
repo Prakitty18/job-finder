@@ -1,18 +1,16 @@
-import json
 from datetime import datetime, timedelta, timezone
 
-import anthropic
-import httpx
 import pytest
 
-from jobfinder import cli, discover, sources
-from jobfinder.config import Company, Config, ConfigError, Preferences, Scoring, load
+from jobfinder import cli, discover, schedule, sources
+from jobfinder.config import Company, Config, ConfigError, Preferences, load
 from jobfinder.filters import reject_reason, required_years
 from jobfinder.models import Job, Score
 from jobfinder.net import FetchError
 from jobfinder.report import Match, render_html
-from jobfinder.resume import ResumeError, read_resume, redact_contacts
-from jobfinder.scoring import BasicScorer, ClaudeScorer, ScoringError, skills_in
+from jobfinder.resume import ResumeError, read_resume
+from jobfinder.schedule import ScheduleError
+from jobfinder.scoring import Scorer, skills_in
 from jobfinder.store import Store
 from jobfinder.text import first_phrase, html_to_text
 
@@ -80,19 +78,38 @@ def test_everyday_words_are_not_skills():
     assert {"Excel", "React", "REST APIs", "Spark", "R"} <= set(skills_in("Excel, React.js, REST APIs, PySpark, R, C"))
 
 
-def test_basic_score_prefers_better_fit():
-    scorer = BasicScorer("Python SQL PyTorch NLP machine learning", PREFS)
+def test_score_prefers_better_fit():
+    scorer = Scorer("Python SQL PyTorch NLP machine learning", PREFS)
     good = scorer.score(job(description="Python, SQL, PyTorch, NLP and machine learning"))
     weak = scorer.score(job(title="Software Engineer", description="Java, Kafka, Kubernetes, Golang", min_years=2))
     assert 0 <= weak.score < good.score <= 100
     assert "Java" in weak.gaps and "Python" in good.matches
 
 
-def test_basic_score_marks_down_senior_wording():
-    scorer = BasicScorer("Python SQL", PREFS)
+def test_score_marks_down_senior_wording():
+    scorer = Scorer("Python SQL", PREFS)
     plain = scorer.score(job(description="Python, SQL"))
     senior = scorer.score(job(description="Python, SQL. Extensive years of hands-on industry experience"))
     assert senior.score < plain.score and "experienced hire" in senior.reason
+
+
+def test_score_rewards_entry_level_jobs():
+    scorer = Scorer("Python SQL", PREFS)
+    unstated = scorer.score(job())
+    for changes in ({"title": "Data Scientist Intern"}, {"description": "Python and SQL. Freshers welcome."}, {"min_years": 0}):
+        assert scorer.score(job(**changes)).score > unstated.score
+    assert scorer.score(job(min_years=2)).score < unstated.score
+    # A stated requirement wins over a passing mention of new graduates.
+    assert "asks for 2+" in scorer.score(job(min_years=2, description="Python. Mentor new grads.")).reason
+
+
+def test_optional_skills_count_less():
+    scorer = Scorer("Python SQL", PREFS)
+    must = scorer.score(job(description="Requirements:\nPython\nSQL\nKubernetes\nTerraform"))
+    nice = scorer.score(job(description="Requirements:\nPython\nSQL\nNice to have:\nKubernetes\nTerraform"))
+    after = scorer.score(job(description="Nice to have:\nKubernetes\nRequirements:\nPython\nSQL\nTerraform"))
+    assert must.score < after.score < nice.score
+    assert "Terraform" in nice.gaps
 
 
 def test_resume_files(tmp_path):
@@ -118,14 +135,6 @@ def test_text_helpers():
     assert html_to_text("<style>x{}</style><p>Hi</p>") == "Hi"
     assert first_phrase("Machine Learning Engineers", ["machine learning engineer"])
     assert not first_phrase("Email specialist", ["ai"])
-
-
-def test_contacts_are_removed_but_facts_stay():
-    text = redact_contacts("a.b@example.com +91-98765 43210 https://x.dev/me 2022 – 2027 112K+ users 0.865 AUC 1,054")
-    for private in ("example.com", "98765", "x.dev"):
-        assert private not in text
-    for fact in ("2022 – 2027", "112K+", "0.865", "1,054"):
-        assert fact in text
 
 
 FEEDS = {
@@ -173,9 +182,9 @@ def test_smartrecruiters_reads_every_page(monkeypatch):
 
 def test_report_escapes_untrusted_text_and_links():
     bad = job(title="<script>alert(1)</script>", url="javascript:alert(1)")
-    page = render_html([Match(bad, Score(50, "<b>x</b>"), True)], {"Beta": "HTTP 500"}, 3, "basic", 10, 1, 14, NOW)
+    page = render_html([Match(bad, Score(50, "<b>x</b>"), True)], {"Beta": "HTTP 500"}, 10, 1, 14, NOW)
     assert "<script>" not in page and "javascript:" not in page and "<b>x</b>" not in page
-    assert "Beta (HTTP 500)" in page and "3 more suitable jobs" in page
+    assert "Beta (HTTP 500)" in page
 
 
 def test_board_links_are_recognised():
@@ -200,36 +209,6 @@ def test_discover_follows_careers_link(monkeypatch):
     assert (board.platform, board.id) == ("lever", "acme")
 
 
-class FakeClaude:
-    engine, version = "claude", "fake-1"
-
-    def __init__(self):
-        self.calls = []
-
-    def score(self, item):
-        self.calls.append(item.id)
-        if item.id == "bad":
-            raise ValueError("cut short")
-        return Score(80, "ok", engine="claude")
-
-
-def config(limit=10):
-    return Config(None, PREFS, Scoring(max_jobs_per_run=limit), [Company("Acme", "lever", "acme")])
-
-
-def test_scores_are_saved_limited_and_failures_reported(tmp_path):
-    store, scorer, basic = Store(tmp_path / "d" / "jobs.db"), FakeClaude(), BasicScorer("Python SQL", PREFS)
-    jobs = [job(id="a"), job(id="b"), job(id="bad")]
-    scored, errors = cli.score_all(jobs, scorer, basic, config(), "resume", store)
-    assert {j.id for j, _ in scored} == {"a", "b"} and len(errors) == 1
-    scorer.calls.clear()
-    scored, _ = cli.score_all(jobs, scorer, basic, config(), "resume", store)
-    assert scorer.calls == ["bad"] and len(scored) == 2  # only the failed one is retried
-    scorer.calls.clear()
-    cli.score_all(jobs, scorer, basic, config(limit=1), "changed resume", store)
-    assert len(scorer.calls) == 1  # a new resume means new scores, within the limit
-
-
 def test_new_badge_appears_once(tmp_path):
     store = Store(tmp_path / "jobs.db")
     assert not store.was_shown(job())
@@ -246,49 +225,73 @@ def test_config_errors_are_readable(tmp_path):
         load(path)
 
 
-def claude_with(monkeypatch, reply, status=200):
-    """A ClaudeScorer whose real SDK client talks to a simulated API. Returns (scorer, requests)."""
-    seen = []
-
-    def handle(request):
-        seen.append((request, json.loads(request.content)))
-        return httpx.Response(status, json=reply)
-    client = anthropic.Anthropic(
-        api_key="test", max_retries=0, http_client=httpx.Client(transport=httpx.MockTransport(handle)))
-    monkeypatch.setattr(anthropic, "Anthropic", lambda: client)
-    return ClaudeScorer("Python resume", PREFS, Scoring()), seen
-
-
-def answer(text, stop_reason="end_turn"):
-    return {"id": "m", "type": "message", "role": "assistant", "model": "claude-opus-5-6",
-            "stop_reason": stop_reason, "stop_sequence": None, "usage": {"input_tokens": 1, "output_tokens": 1},
-            "content": [{"type": "text", "text": text}] if text else []}
+@pytest.fixture
+def project(tmp_path, monkeypatch):
+    """A complete setup with one fake company, for running real commands."""
+    (tmp_path / "resume.txt").write_text("Python SQL machine learning " * 20)
+    (tmp_path / "config.yaml").write_text(
+        "resume: resume.txt\npreferences: {titles_include: [data scientist], locations: [India]}\n"
+        "companies: [{name: Acme, platform: lever, id: acme}]")
+    opened = []
+    monkeypatch.setattr(cli.webbrowser, "open", opened.append)
+    monkeypatch.setattr(cli.time, "sleep", lambda _: None)
+    fresh = job(posted_at=datetime.now(timezone.utc) - timedelta(days=1))
+    monkeypatch.setattr(cli, "list_jobs", lambda *_: [fresh])
+    return tmp_path, opened
 
 
-def test_claude_request_and_answer(monkeypatch):
-    body = {"score": 140, "reason": " Good fit. ", "matching_skills": ["Python"], "gaps": []}
-    scorer, seen = claude_with(monkeypatch, answer(json.dumps(body)))
-    result = scorer.score(job())
-    assert (result.score, result.reason, result.engine) == (100, "Good fit.", "claude")
-    request, sent = seen[0]
-    assert sent["model"] == "claude-opus-5-6" and sent["fallbacks"] == "default"
-    assert sent["output_config"]["effort"] == "medium"
-    assert sent["output_config"]["format"]["type"] == "json_schema"
-    assert "server-side-fallback-2026-07-01" in request.headers["anthropic-beta"]
-    assert sent["system"][0]["cache_control"] and "Python resume" in sent["system"][0]["text"]
-    assert "Python and SQL" in sent["messages"][0]["content"]
+def test_daily_run_opens_only_new_jobs(project):
+    folder, opened = project
+    command = ["run", "--daily", "--config", str(folder / "config.yaml")]
+    assert cli.main(command) == 0
+    assert len(opened) == 1 and opened[0].startswith("file://")
+    assert cli.main(command) == 0
+    assert len(opened) == 1 and len(list((folder / "reports").iterdir())) == 1  # nothing new: no page
 
 
-@pytest.mark.parametrize("reply", [
-    answer("", "refusal"), answer("", "schema_enforcement_failed"), answer('{"score": 5', "max_tokens")])
-def test_unusable_claude_answers_skip_one_job(monkeypatch, reply):
-    scorer, _ = claude_with(monkeypatch, reply)
-    with pytest.raises(ValueError):
-        scorer.score(job())
+def test_normal_run_does_not_open_a_browser(project, capsys):
+    folder, opened = project
+    assert cli.main(["run", "--config", str(folder / "config.yaml")]) == 0
+    assert not opened and "https://example.com/1" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("status, expected", [(401, ScoringError), (400, ScoringError), (429, ValueError), (529, ValueError)])
-def test_claude_api_errors(monkeypatch, status, expected):
-    scorer, _ = claude_with(monkeypatch, {"type": "error", "error": {"type": "x", "message": "nope"}}, status)
-    with pytest.raises(expected):
-        scorer.score(job())
+def test_daily_run_waits_for_internet(project, monkeypatch):
+    folder, opened = project
+    tries = []
+
+    def flaky(*_):
+        tries.append(1)
+        if len(tries) < 3:
+            raise FetchError("offline")
+        return [job(posted_at=datetime.now(timezone.utc))]
+    monkeypatch.setattr(cli, "list_jobs", flaky)
+    assert cli.main(["run", "--daily", "--config", str(folder / "config.yaml")]) == 0
+    assert len(tries) == 3 and len(opened) == 1
+
+
+def test_offline_run_fails_clearly(project, monkeypatch, capsys):
+    folder, _ = project
+
+    def offline(*_):
+        raise FetchError("offline")
+    monkeypatch.setattr(cli, "list_jobs", offline)
+    assert cli.main(["run", "--daily", "--config", str(folder / "config.yaml")]) == 1
+    assert "internet" in capsys.readouterr().out
+
+
+def test_schedule_contents(tmp_path):
+    plist = schedule.build_plist("7:05", tmp_path / "config.yaml")
+    assert plist["StartCalendarInterval"] == {"Hour": 7, "Minute": 5}
+    assert plist["ProgramArguments"][1:5] == ["-m", "jobfinder", "run", "--daily"]
+    for bad in ("25:00", "9", "09:75", "nine"):
+        with pytest.raises(ScheduleError):
+            schedule.build_plist(bad, tmp_path / "config.yaml")
+
+
+def test_no_paid_services():
+    """This project must stay free: no AI SDKs or paid APIs may be added."""
+    import pathlib
+    root = pathlib.Path(cli.__file__).parent
+    text = (root.parent / "requirements.txt").read_text() + "".join(p.read_text() for p in root.glob("*.py"))
+    for name in ("anthropic", "openai", "api_key", "API_KEY"):
+        assert name not in text

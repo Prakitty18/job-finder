@@ -31,11 +31,8 @@ h2{font-size:1.08rem;margin:0}h2 a{color:var(--accent)}p{margin:6px 0 0}.new{col
 """
 
 
-def render_html(matches: List[Match], failures: Dict[str, str], unscored: int, engine: str,
-                checked: int, companies: int, days: float, now: datetime) -> str:
+def render_html(matches: List[Match], failures: Dict[str, str], checked: int, companies: int, days: float, now: datetime) -> str:
     esc = html.escape
-    how = "Claude read each posting against your resume" if engine == "claude" else \
-        "basic keyword match, a rough guide only"
     new = sum(m.is_new for m in matches)
     parts = [
         "<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>"
@@ -43,13 +40,11 @@ def render_html(matches: List[Match], failures: Dict[str, str], unscored: int, e
         f"<title>Job matches {now:%d %b %Y}</title><style>{_STYLE}</style></head><body><main>",
         f"<h1>{len(matches)} job match{'' if len(matches) == 1 else 'es'}, {new} new</h1>",
         f"<p class='mute'>{now.astimezone():%d %b %Y, %H:%M}. Checked {checked:,} open jobs at {companies} "
-        f"companies, posted in the last {days:g} days. Scores: {how}.</p>",
+        f"companies, posted in the last {days:g} days. Scores compare skills, title and experience; treat them as a guide.</p>",
     ]
     if failures:
         listed = "; ".join(f"{esc(name)} ({esc(reason)})" for name, reason in failures.items())
         parts.append(f"<p class='warn'>Could not read: {listed}. Their jobs are missing here.</p>")
-    if unscored:
-        parts.append(f"<p class='warn'>{unscored} more suitable jobs were not scored this time.</p>")
     if not matches:
         parts.append("<p>No jobs matched. Try more days, titles or locations in config.yaml.</p>")
     for job, score, is_new in matches:

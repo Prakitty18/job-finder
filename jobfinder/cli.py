@@ -1,5 +1,7 @@
 import argparse
 import sys
+import time
+import webbrowser
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
@@ -7,14 +9,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from .config import ENGINES, Config, ConfigError, load
+from . import schedule
+from .config import Config, ConfigError, load
 from .discover import discover
 from .filters import reject_reason, required_years
-from .models import Job, Score
+from .models import Job
 from .net import FetchError
 from .report import Match, render_html, render_text
-from .resume import ResumeError, read_resume, redact_contacts
-from .scoring import BasicScorer, ClaudeScorer, ScoringError, fingerprint
+from .resume import ResumeError, read_resume
+from .schedule import ScheduleError
+from .scoring import Scorer
 from .sources import list_jobs, load_description
 from .store import Store
 
@@ -63,53 +67,15 @@ def shortlist(jobs: List[Job], config: Config, now: datetime) -> Tuple[List[Job]
     return result, +dropped
 
 
-def make_scorer(config: Config, resume: str):
-    basic = BasicScorer(resume, config.preferences)
-    if config.scoring.engine == "basic":
-        return basic, basic
-    try:
-        return ClaudeScorer(redact_contacts(resume), config.preferences, config.scoring), basic
-    except ScoringError:
-        if config.scoring.engine == "claude":
-            raise
-        return basic, basic
-
-
-def score_all(jobs: List[Job], scorer, basic: BasicScorer, config: Config, resume: str,
-              store: Store) -> Tuple[List[Tuple[Job, Score]], List[str]]:
-    """Score jobs, best basic match first so a per-run limit spends on the likeliest ones."""
-    if scorer is basic:
-        return [(job, basic.score(job)) for job in jobs], []
-    prints = {job.key: fingerprint(scorer, resume, config.preferences, job) for job in jobs}
-    scored: List[Tuple[Job, Score]] = []
-    todo: List[Job] = []
-    for job in sorted(jobs, key=lambda j: -basic.score(j).score):
-        saved = store.get_score(job, prints[job.key])
-        if saved:
-            scored.append((job, saved))
-        else:
-            todo.append(job)
-    todo = todo[:config.scoring.max_jobs_per_run]
-    errors: List[str] = []
-
-    def attempt(job: Job) -> Optional[Score]:
-        try:
-            return scorer.score(job)
-        except ValueError as error:
-            errors.append(f"{job.company}, {job.title}: {error}")
-            return None
-
-    def record(job: Job, score: Optional[Score]) -> None:
-        if score:
-            store.save_score(job, prints[job.key], score)
-            scored.append((job, score))
-
-    if todo:
-        record(todo[0], attempt(todo[0]))  # alone first, so the others reuse its cached resume
-        with ThreadPoolExecutor(4) as pool:
-            for job, score in zip(todo[1:], pool.map(attempt, todo[1:])):
-                record(job, score)
-    return scored, errors
+def fetch_when_online(config: Config, attempts: int = 6, pause: int = 60) -> Tuple[List[Job], Dict[str, str]]:
+    """For the daily run: a Mac that just woke up may need a moment to get online."""
+    for attempt in range(attempts):
+        jobs, failures = fetch_all(config)
+        if len(failures) * 2 < len(config.companies) or attempt == attempts - 1:
+            break
+        print(f"Most companies could not be reached; trying again in {pause} seconds.")
+        time.sleep(pause)
+    return jobs, failures
 
 
 def run(args: argparse.Namespace) -> int:
@@ -117,14 +83,12 @@ def run(args: argparse.Namespace) -> int:
     config = load(config_path)
     if args.days is not None:
         config.preferences = replace(config.preferences, max_age_days=args.days)
-    if args.engine:
-        config.scoring = replace(config.scoring, engine=args.engine)
-    resume = read_resume(config.resume)
-    scorer, basic = make_scorer(config, resume)
+    scorer = Scorer(read_resume(config.resume), config.preferences)
     now = datetime.now(timezone.utc)
+    only_new = args.only_new or args.daily
 
-    print(f"Checking {len(config.companies)} companies...")
-    jobs, failures = fetch_all(config)
+    print(f"{now.astimezone():%d %b %Y, %H:%M}. Checking {len(config.companies)} companies...")
+    jobs, failures = fetch_when_online(config) if args.daily else fetch_all(config)
     for name, reason in failures.items():
         print(f"  could not read {name}: {reason}")
     if not jobs:
@@ -133,24 +97,22 @@ def run(args: argparse.Namespace) -> int:
     candidates, dropped = shortlist(jobs, config, now)
     print(f"Read {len(jobs):,} open jobs; {len(candidates)} fit your basic criteria.")
     print("  left out: " + ", ".join(f"{count:,} {reason}" for reason, count in dropped.most_common()))
-    if scorer.engine == "basic" and config.scoring.engine != "basic":
-        print("Claude is not set up, so scores use basic keyword matching.")
 
     store = Store(config_path.parent / "data" / "jobs.db")
     try:
-        scored, errors = score_all(candidates, scorer, basic, config, resume, store)
-        for error in errors:
-            print(f"  not scored: {error}")
-        matches = [Match(job, score, not store.was_shown(job)) for job, score in scored]
-        if args.only_new:
+        matches = [Match(job, scorer.score(job), not store.was_shown(job)) for job in candidates]
+        if only_new:
             matches = [m for m in matches if m.is_new]
         matches.sort(key=lambda m: (-m.score.score, -m.job.posted_at.timestamp(), m.job.key))
+        if only_new and not matches:
+            print("No new jobs since the last run.")
+            return 0
         folder = config_path.parent / "reports"
         folder.mkdir(exist_ok=True)
         path = folder / f"jobs-{now.astimezone():%Y-%m-%d-%H%M%S}.html"
         path.write_text(render_html(
-            matches, failures, len(candidates) - len(scored), scorer.engine, len(jobs),
-            len(config.companies) - len(failures), config.preferences.max_age_days, now,
+            matches, failures, len(jobs), len(config.companies) - len(failures),
+            config.preferences.max_age_days, now,
         ), encoding="utf-8")
         store.mark_shown([m.job for m in matches], now)
     finally:
@@ -158,6 +120,20 @@ def run(args: argparse.Namespace) -> int:
     print()
     print(render_text(matches, now, args.top) if matches else "No matching jobs this time.")
     print(f"\nFull list ({len(matches)} jobs): {path}")
+    if args.daily:
+        webbrowser.open(path.as_uri())
+    return 0
+
+
+def set_schedule(args: argparse.Namespace) -> int:
+    if args.off:
+        print("Daily run turned off." if schedule.turn_off() else "The daily run was already off.")
+        return 0
+    config_path = Path(args.config).resolve()
+    read_resume(load(config_path).resume)  # fail now rather than silently every morning
+    schedule.turn_on(args.at, config_path)
+    print(f"Daily run set for {args.at}. New jobs will open in your browser; quiet days open nothing.")
+    print("Turn it off with: python -m jobfinder daily --off")
     return 0
 
 
@@ -181,10 +157,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     runner = commands.add_parser("run", help="find and rank recent jobs")
     runner.add_argument("--config", default="config.yaml")
     runner.add_argument("--days", type=float, help="only jobs posted in this many days")
-    runner.add_argument("--engine", choices=ENGINES, help="how to score jobs")
     runner.add_argument("--only-new", action="store_true", help="hide jobs shown in an earlier run")
     runner.add_argument("--top", type=int, default=15, help="how many to print here (default 15)")
+    runner.add_argument("--daily", action="store_true", help=argparse.SUPPRESS)  # used by the daily run
     runner.set_defaults(handler=run)
+    daily = commands.add_parser("daily", help="run automatically every day (Mac only)")
+    daily.add_argument("--at", default="09:00", help="time of day, 24-hour (default 09:00)")
+    daily.add_argument("--off", action="store_true", help="stop the daily run")
+    daily.add_argument("--config", default="config.yaml")
+    daily.set_defaults(handler=set_schedule)
     finder = commands.add_parser("discover", help="find a company's job board from its website")
     finder.add_argument("website")
     finder.add_argument("--name", help="company name to use in config.yaml")
@@ -192,6 +173,6 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = parser.parse_args(argv)
     try:
         return args.handler(args)
-    except (ConfigError, ResumeError, ScoringError) as error:
+    except (ConfigError, ResumeError, ScheduleError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 2

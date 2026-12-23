@@ -2,19 +2,19 @@
 
 Finds recent job postings that fit your resume, straight from companies' own job boards, and gives you a ranked list with links.
 
+**Completely free.** No paid APIs, no accounts, no API keys. Everything runs on your own computer, and your resume never leaves it.
+
 ```
 Checking 60 companies...
-Read 14,608 open jobs; 14 fit your basic criteria.
+Read 14,600 open jobs; 14 fit your basic criteria.
 ```
 
 ## How it works
 
-1. **Fetch.** Reads every open job from the public feeds of the hiring platforms companies use: Greenhouse, Lever, Ashby and SmartRecruiters. No scraping of LinkedIn or other job sites.
+1. **Fetch.** Reads every open job from the free public feeds of the hiring platforms companies use: Greenhouse, Lever, Ashby and SmartRecruiters. No scraping of LinkedIn or other job sites.
 2. **Filter.** Keeps jobs with the right title and location, posted recently, that don't ask for more experience than you set.
-3. **Score.** Rates each remaining job from 0 to 100 against your resume, with matching skills and gaps.
-4. **Report.** Writes an HTML page of ranked jobs with links. Jobs you haven't been shown before are marked **New**.
-
-Only step 3 uses AI. Links, dates and locations always come from the company's feed, so they are never made up.
+3. **Score.** Rates each remaining job from 0 to 100 against your resume.
+4. **Report.** Writes an HTML page of ranked jobs with links, matching skills and gaps. Jobs you haven't been shown before are marked **New**.
 
 ## Setup
 
@@ -39,24 +39,28 @@ Edit `config.yaml`: point `resume` at your file, then adjust titles, locations a
 
 `discover` follows the careers links on a company's website and prints the line to add to `config.yaml`.
 
-## Scoring
-
-| Engine | What it does | Cost |
-|---|---|---|
-| `basic` | Compares skill keywords, title and experience. A rough guide. | Free, offline |
-| `claude` | Claude reads the full posting and your resume and explains the fit. | Paid Anthropic API |
-
-The default, `auto`, uses Claude when it is set up and `basic` otherwise. To set it up:
+### Run it every day (Mac)
 
 ```bash
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+.venv/bin/python -m jobfinder daily --at 09:00   # new jobs open in your browser each morning
+.venv/bin/python -m jobfinder daily --off        # stop
 ```
 
-The default model is Claude Opus 5.6, which requires 30-day data retention. Scores are saved, so the same job isn't paid for twice, and `max_jobs_per_run` limits the cost of a run.
+This adds a background item to macOS. On a computer managed by your employer or school, check that this is allowed first. macOS also blocks background programs from reading Downloads, Documents and Desktop, so keep your resume in this folder.
+
+## How scoring works
+
+Scores follow fixed rules, so the same job and resume always give the same score:
+
+- **Skills:** how many of the skills in the ad are on your resume. Optional ("nice to have") skills count for less.
+- **Title:** titles in `titles_priority` score higher.
+- **Experience:** internships and entry-level jobs score higher. Ads that want an experienced hire score lower.
+
+Treat scores as a guide to what to read first. They compare words and don't understand meaning.
 
 ## Privacy
 
-`config.yaml`, resumes, job history and reports are ignored by git. With the `claude` engine, your resume text is sent to the Anthropic API after email addresses, links and phone numbers are removed. The `basic` engine sends nothing.
+`config.yaml`, resumes, job history and reports are ignored by git. The only thing sent over the internet is the request for each company's public job list.
 
 ## Limits
 
