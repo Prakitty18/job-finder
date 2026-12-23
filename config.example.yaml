@@ -21,6 +21,7 @@ defaults:
   # Skip ads that clearly REQUIRE one of these. Delete any that you do have.
   missing_qualifications:
     - PhD
+    - MBA
 
 profiles:
   data:

@@ -70,6 +70,8 @@ def test_worldwide_accepts_any_place(example):
     ("You will work with PhDs and engineers", None),
     ("PhD or a recent publication in the field", None),
     ("Active enrollment in a Ph.D. or Master's program is required", None),
+    ("MBA from a top school is mandatory", "requires MBA"),
+    ("MBA or B.Tech required", None),
     ("This is an unpaid internship", "unpaid"),
     ("Up to 10 days of unpaid leave", None),
     ("Compensation is commission only", "commission only"),
@@ -83,7 +85,7 @@ def test_dealbreakers(example, sentence, reason):
 
 
 @pytest.mark.parametrize("title, kept", [
-    ("AI PhD Intern", False), ("AI Intern - BS/MS/PhD", True)])
+    ("AI PhD Intern", False), ("Product Manager MBA Intern", False), ("AI Intern - BS/MS/PhD", True)])
 def test_qualification_in_the_title(example, title, kept):
     assert (find_dealbreaker(job(title=title), SKILL_LINE, example["data"]) is None) is kept
 
