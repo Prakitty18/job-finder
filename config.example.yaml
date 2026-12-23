@@ -83,6 +83,12 @@ profiles:
       - manual data processing
       - data center                   # building and running server halls, not data work
       - data centre
+    # Titles you did not list: accepted when they contain a topic AND a role, and the ad
+    # names enough of your skills. "Decisioning Analyst" and "Associate - Data & AI" fit.
+    title_variants:
+      topics: [data, data science, analytics, AI, ML, machine learning, deep learning, generative ai, genai, LLM, NLP, decisioning, decision science, customer intelligence, business intelligence, insights, risk, credit, fraud, quantitative, quant, experimentation]
+      roles: [analyst, associate, consultant, specialist, scientist, engineer, developer, researcher, intern, internship, trainee, graduate, fellow, new grad, apprentice]
+      min_skill_matches: 4
 
   business:
     resume: resumes/business.pdf
