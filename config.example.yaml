@@ -272,6 +272,9 @@ companies:
   - {name: S&P Global, platform: workday, id: spgi.wd5/SPGI_Careers}
   - {name: LSEG, platform: workday, id: lseg.wd3/Careers}
   - {name: Citi, platform: workday, id: citi.wd5/2}
+  - {name: Expedia, platform: workday, id: expedia.wd108/search}
   - {name: Workday, platform: workday, id: workday.wd5/Workday}
+  - {name: PwC (campus), platform: workday, id: pwc.wd3/Global_Campus_Careers}
   - {name: HP, platform: workday, id: hp.wd5/ExternalCareerSite}
+  - {name: AstraZeneca, platform: workday, id: astrazeneca.wd3/Careers}
   - {name: Zoom, platform: workday, id: zoom.wd5/Zoom}
