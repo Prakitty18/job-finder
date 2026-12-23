@@ -1,9 +1,12 @@
 """The sheet, Telegram, repeats, Workday and the cloud run. Nothing here touches the internet."""
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from jobfinder import sources
 from jobfinder.net import FetchError
+
+NOW = datetime(2026, 12, 23, tzinfo=timezone.utc)
 
 
 @pytest.fixture(autouse=True)
@@ -52,3 +55,8 @@ def test_too_many_requests_waits_as_asked(monkeypatch):
     with pytest.raises(FetchError) as refused:
         net.fetch("https://x", retries=0)
     assert refused.value.status == 429 and len(waits) == 2
+
+
+@pytest.mark.parametrize("text, days", [("Posted Today", 0), ("Posted Yesterday", 1), ("Posted 30+ Days Ago", 31), ("", None)])
+def test_workday_dates(text, days):
+    assert sources._workday_date(text, NOW) == (None if days is None else NOW - timedelta(days=days))

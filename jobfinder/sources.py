@@ -3,10 +3,11 @@
 Each platform has `list_jobs` (every open job) and, where the list leaves the description
 out, a detail call that is made only for jobs that already passed the cheap filters.
 """
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import quote
 
@@ -163,6 +164,19 @@ class PoliteGate:
 
 
 _workday_gate = PoliteGate()
+
+
+def _workday_date(text: str, now: datetime) -> Optional[datetime]:
+    """Workday lists only say 'Posted 3 Days Ago'; the job's own page has the exact date."""
+    text = (text or "").lower()
+    if "today" in text:
+        return now
+    if "yesterday" in text:
+        return now - timedelta(days=1)
+    match = re.search(r"(\d+)(\+?) days? ago", text)
+    if not match:
+        return None
+    return now - timedelta(days=int(match.group(1)) + (1 if match.group(2) else 0))
 
 
 LISTERS: Dict[str, Callable[[str, str], List[Job]]] = {
