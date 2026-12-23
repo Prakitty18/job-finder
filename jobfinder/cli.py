@@ -23,7 +23,7 @@ from .resume import ResumeError, read_resume
 from .schedule import ScheduleError
 from .scoring import Scorer
 from .sources import list_jobs, load_description
-from .store import LocalStore, to_row
+from .store import LocalStore, StoreError, open_store, to_row
 
 # The requests go to many different sites, so this stays gentle on each one.
 COMPANIES_AT_ONCE = 20
@@ -125,7 +125,7 @@ def run(args: argparse.Namespace) -> int:
     telegram = open_telegram()
     now = datetime.now(timezone.utc)
     only_new = args.only_new or args.daily
-    store = LocalStore(config_path.parent / "data" / "jobs.db")
+    store = open_store(config_path.parent / "data")
     ads = AdCache(config_path.parent / "data" / "ads.db", now)
     try:
         known = store.known()
@@ -170,7 +170,8 @@ def run(args: argparse.Namespace) -> int:
     print()
     print(render_text(matches, now, args.top) if matches else "No matching jobs this time.")
     print(f"\nFull list ({len(matches)} jobs): {path}")
-    print(f"Sheet of every job so far: {store.sheet}")
+    if isinstance(store, LocalStore):
+        print(f"Sheet of every job so far: {store.sheet}")
     if args.daily:
         webbrowser.open(path.as_uri())
     return 0
@@ -225,6 +226,6 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = parser.parse_args(argv)
     try:
         return args.handler(args)
-    except (ConfigError, NotifyError, ResumeError, ScheduleError) as error:
+    except (ConfigError, NotifyError, ResumeError, ScheduleError, StoreError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 2

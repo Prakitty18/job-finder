@@ -1,6 +1,11 @@
-"""The memory of every job you have been given, so nothing is listed twice."""
+"""The memory of every job you have been given, so nothing is listed twice.
+
+Two versions share the same methods: a file on this computer, and a Google Sheet for the
+cloud run (a cloud machine is wiped after each run, so its memory must live elsewhere).
+"""
 import csv
 import hashlib
+import os
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -8,6 +13,7 @@ from typing import Any, Dict, List, NamedTuple, Optional
 from urllib.parse import quote
 
 from .models import Job, Match
+from .net import FetchError, fetch_json
 from .text import normalize
 
 # The same company, title and place under a new id is a re-post. After this long it is
@@ -16,6 +22,10 @@ REPOST_DAYS = 60
 
 COLUMNS = ("first_seen", "score", "fits", "title", "company", "location", "posted", "link",
            "why", "have", "gaps", "alerted_at", "id")
+
+
+class StoreError(Exception):
+    pass
 
 
 class Known(NamedTuple):
@@ -113,3 +123,47 @@ class LocalStore:
 def _plain_text(value: Any) -> Any:
     """Stop Excel from running text that looks like a formula; ads are written by strangers."""
     return f"'{value}" if isinstance(value, str) and value[:1] in ("=", "+", "-", "@") else value
+
+
+class SheetStore:
+    """The Google Sheet, reached through the small script in google/Code.gs."""
+
+    def __init__(self, url: str, secret: str) -> None:
+        self._url, self._secret = url, secret
+        self.link: Optional[str] = None
+
+    def close(self) -> None:
+        pass
+
+    def _call(self, action: str, **data: Any) -> Dict[str, Any]:
+        try:
+            answer = fetch_json(self._url, payload={"secret": self._secret, "action": action, **data}, timeout=90)
+        except FetchError as error:
+            raise StoreError(f"the Google Sheet did not answer ({error})") from error
+        if not isinstance(answer, dict) or not answer.get("ok"):
+            reason = answer.get("error") if isinstance(answer, dict) else "unexpected answer"
+            raise StoreError(f"the Google Sheet refused '{action}': {reason}")
+        return answer
+
+    def known(self) -> Known:
+        answer = self._call("known")
+        self.link = answer.get("link")
+        return _known(answer["rows"])
+
+    def add(self, rows: List[Dict[str, Any]]) -> None:
+        for start in range(0, len(rows), 200):
+            self._call("add", rows=rows[start:start + 200])
+
+    def pending(self) -> List[Dict[str, Any]]:
+        return self._call("pending")["rows"]
+
+    def mark_alerted(self, ids: List[str], now: datetime) -> None:
+        self._call("mark_alerted", ids=ids, at=now.isoformat(timespec="seconds"))
+
+
+def open_store(folder: Path):
+    """The Google Sheet when it is set up, otherwise a file in `folder`."""
+    url, secret = os.environ.get("ROLE_RADAR_SHEET_URL"), os.environ.get("ROLE_RADAR_SHEET_SECRET")
+    if url and secret:
+        return SheetStore(url, secret)
+    return LocalStore(folder / "jobs.db")
