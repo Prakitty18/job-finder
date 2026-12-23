@@ -1,4 +1,4 @@
-"""Rules that read the full ad: unpaid work.
+"""Rules that read the full ad: unpaid work and scams.
 
 When the wording is unclear the job is kept: a wrongly kept job costs a glance, while a
 wrongly dropped one is never seen.
@@ -19,6 +19,11 @@ _UNPAID = _words(
     r"|\b(?:position|role|internship|opportunity) is (?:an )?unpaid\b|\bno (?:stipend|salary)\b|\bwithout (?:pay|stipend)\b"
 )
 _COMMISSION = _words(r"\bcommission[- ]only\b|\b(?:purely|solely|100%|entirely) commission\b|\bcommission[- ]based only\b")
+_SCAM = _words(
+    r"\b(?:registration|training|application|enrol?lment|processing) fees? (?:of|is|are|will|must|required|payable)\b"
+    r"|\b(?:refundable|security) deposit\b[^.]{0,40}\b(?:join|start|onboard|candidate|applicant)"
+    r"|\bpay (?:a|the) (?:registration|training|joining) fee\b"
+)
 _NEGATED = _words(r"\b(?:never|not|no|don't|won't)\b[^.]{0,60}$")
 
 
@@ -43,4 +48,6 @@ def find_dealbreaker(job: Job, prefs: Preferences) -> Optional[str]:
             return "unpaid"
         if _stated(_COMMISSION, everything):
             return "commission only"
+        if _stated(_SCAM, everything):
+            return "asks for money"
     return None

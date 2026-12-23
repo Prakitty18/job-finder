@@ -66,6 +66,9 @@ def test_worldwide_accepts_any_place(example):
     ("This is an unpaid internship", "unpaid"),
     ("Up to 10 days of unpaid leave", None),
     ("Compensation is commission only", "commission only"),
+    ("A refundable security deposit is needed before you join", "asks for money"),
+    ("We never ask candidates to pay a registration fee", None),
+    ("A training fee is required", "asks for money"),
 ])
 def test_dealbreakers(example, sentence, reason):
     ad = job(description=f"Python and SQL.\n{sentence}")
