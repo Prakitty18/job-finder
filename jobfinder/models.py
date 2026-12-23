@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import List, NamedTuple, Optional
+from typing import List, NamedTuple, Optional, Tuple
 
 
 @dataclass
@@ -35,3 +35,4 @@ class Match(NamedTuple):
     job: Job
     score: Score
     is_new: bool
+    profiles: Tuple[str, ...] = ()  # best fit first
