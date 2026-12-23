@@ -124,3 +124,11 @@ If Telegram is down, unsent jobs are sent by the next run.
 
 - Set **Status** (Applied, Interview, ...) and write **Notes** freely. You can sort, filter and move columns.
 - **Don't delete rows or rename columns.** The rows are the memory: a deleted job can be listed again. Mark it *Not interested* and filter it out instead.
+
+### Making the repository private
+
+It keeps running by itself. Secrets, variables and the schedule are kept, and GitHub no longer switches the schedule off after 60 quiet days, which it does for public repositories.
+
+The difference is the free allowance. Public repositories run free without limit. Private ones on GitHub's free plan get $12 of usage a month (checked December 2026), which is 2,000 minutes at $0.006 each. Running every 3 hours is about 240 runs a month, so it stays free while a run takes 8 minutes or less. Without a payment card on file, GitHub stops the runs at the limit instead of charging you, and the late-run message tells you.
+
+To use less, change `*/3` to `*/6` in `find-jobs.yml` and raise `LATE_AFTER_HOURS` in the Google script to 9.
