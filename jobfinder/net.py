@@ -20,6 +20,12 @@ def _failure(reason: str, status: Optional[int]) -> FetchError:
     return error
 
 
+def _asked_to_wait(error: urllib.error.HTTPError) -> float:
+    """How long a "too many requests" answer asks us to wait, within reason."""
+    asked = (error.headers.get("Retry-After") or "") if error.headers else ""
+    return min(int(asked), 30) if asked.isdigit() else 5
+
+
 def fetch(url: str, timeout: int = 25, retries: int = 2) -> Tuple[str, str]:
     """Return (body text, final URL). Raises FetchError with a readable reason."""
     if not url.lower().startswith(("http://", "https://")):
@@ -29,6 +35,7 @@ def fetch(url: str, timeout: int = 25, retries: int = 2) -> Tuple[str, str]:
     )
     status = None
     for attempt in range(retries + 1):
+        pause = 1.5 * (attempt + 1)
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 body = response.read(MAX_BYTES)
@@ -37,12 +44,13 @@ def fetch(url: str, timeout: int = 25, retries: int = 2) -> Tuple[str, str]:
                 return body.decode("utf-8", errors="replace"), response.geturl()
         except urllib.error.HTTPError as error:
             reason, status = f"HTTP {error.code}", error.code
+            pause = _asked_to_wait(error) if error.code == 429 else pause
             if error.code != 429 and error.code < 500:
                 raise _failure(reason, status) from error
         except (OSError, EOFError) as error:  # URLError, timeouts, resets, broken gzip
             reason = str(getattr(error, "reason", error)) or type(error).__name__
         if attempt < retries:
-            time.sleep(1.5 * (attempt + 1))
+            time.sleep(pause)
     raise _failure(reason, status)
 
 
