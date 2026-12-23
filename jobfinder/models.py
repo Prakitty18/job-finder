@@ -36,3 +36,14 @@ class Match(NamedTuple):
     score: Score
     is_new: bool
     profiles: Tuple[str, ...] = ()  # best fit first
+    also: Tuple[Job, ...] = ()  # the same ad posted for other places
+
+    @property
+    def jobs(self) -> Tuple[Job, ...]:
+        return (self.job, *self.also)
+
+    @property
+    def places(self) -> str:
+        names = list(dict.fromkeys(j.location for j in self.jobs if j.location))
+        shown = " | ".join(names[:4]) or "Location not stated"
+        return shown + (f" | +{len(names) - 4} more" if len(names) > 4 else "")

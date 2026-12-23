@@ -44,7 +44,7 @@ def render_html(matches: List[Match], failures: Dict[str, str], checked: int, co
     for match in matches:
         job, score, is_new = match.job, match.score, match.is_new
         url = job.url if job.url.lower().startswith(("https://", "http://")) else "#"
-        facts = [job.company, job.location or "Location not stated", f"posted {age(job, now)}"]
+        facts = [job.company, match.places, f"posted {age(job, now)}"]
         if match.profiles:
             facts.append(f"fits {', '.join(match.profiles)}")
         parts.append(
@@ -67,7 +67,7 @@ def render_text(matches: List[Match], now: datetime, limit: int) -> str:
     for match in matches[:limit]:
         job, fits = match.job, f" | {', '.join(match.profiles)}" if match.profiles else ""
         lines.append(
-            f"{match.score.score:>3}  {job.title} | {job.company} | {job.location} | {age(job, now)}{fits}"
+            f"{match.score.score:>3}  {job.title} | {job.company} | {match.places} | {age(job, now)}{fits}"
             f"{'  [new]' if match.is_new else ''}"
         )
         lines.append(f"     {job.url}")
